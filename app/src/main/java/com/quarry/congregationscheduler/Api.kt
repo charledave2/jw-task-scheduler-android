@@ -139,9 +139,6 @@ class ApiClient(context: Context) {
         request("api/notifications", "DELETE", JSONObject().put("installation_id", installation))
     }
     suspend fun pushStatus(): JSONObject = withContext(Dispatchers.IO) { request("api/notifications") }
-    suspend fun testPush(userId: String? = null): Int = withContext(Dispatchers.IO) {
-        request("api/notifications", "POST", JSONObject().apply { userId?.let { put("user_id", it) } }).getInt("sent")
-    }
     suspend fun retryPush(): JSONObject = withContext(Dispatchers.IO) { request("api/notifications", "POST", JSONObject().put("action", "retry")) }
     suspend fun personnelLinks(): JSONObject = withContext(Dispatchers.IO) { request("api/personnel-links") }
     suspend fun linkPersonnel(userId: String, personId: String?) = withContext(Dispatchers.IO) {

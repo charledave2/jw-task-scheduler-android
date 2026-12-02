@@ -1,0 +1,2232 @@
+{
+  "title": "JW Task Scheduler Android",
+  "brief": "Plan congregation meeting assignments, review tasks, and share schedules from a local or shared workspace. Apply Material 3 Expressive styling to the existing native Compose app and its live data.",
+  "frame": "phone",
+  "platform": "android",
+  "paletteKey": "green",
+  "theme": {
+    "dark": false,
+    "bothModes": true,
+    "contrast": "standard",
+    "shape": "rounded",
+    "font": "roboto",
+    "emphasized": true,
+    "motion": "expressive"
+  },
+  "frames": [
+    {
+      "id": "home",
+      "name": "JW Task Scheduler",
+      "x": 0,
+      "y": 0,
+      "bg": "surfaceContainerLow",
+      "length": 892,
+      "note": "Show the congregation name, personalized greeting, live next meeting, review metrics and permission-filtered shortcuts. Use the bundled Google Sans and the existing palette preferences. All shown dates and counts are examples."
+    },
+    {
+      "id": "calendar",
+      "name": "Schedule Calendar",
+      "x": 492,
+      "y": 0,
+      "bg": "surfaceContainerLow",
+      "length": 892,
+      "note": "Keep month navigation, date selection, meeting markers and the selected day agenda. The sketch represents the existing month grid as one component."
+    },
+    {
+      "id": "manage",
+      "name": "Manage Schedule",
+      "x": 984,
+      "y": 0,
+      "bg": "surfaceContainerLow",
+      "length": 892,
+      "note": "Keep month and week selection, department and open-slot filters, generation workflow and permissions. Meeting headers expand into connected assignment rows."
+    },
+    {
+      "id": "assign",
+      "name": "Assign task",
+      "x": 1476,
+      "y": 0,
+      "bg": "surfaceContainerLow",
+      "length": 892,
+      "note": "Render as the existing dialog. Use eligible candidates and allow clearing; enforce permissions and protected slots."
+    },
+    {
+      "id": "people",
+      "name": "People Directory",
+      "x": 1968,
+      "y": 0,
+      "bg": "surfaceContainerLow",
+      "length": 892,
+      "note": "Support search, active/inactive filters, group eligibility, members and their photos."
+    },
+    {
+      "id": "person",
+      "name": "Edit person",
+      "x": 2460,
+      "y": 0,
+      "bg": "surfaceContainerLow",
+      "length": 892,
+      "note": "Render as the existing editor dialog. Keep group, department roles, profile photo, completed tasks, inactive status and confirm deletion."
+    },
+    {
+      "id": "review",
+      "name": "Task Review",
+      "x": 2952,
+      "y": 0,
+      "bg": "surfaceContainerLow",
+      "length": 892,
+      "note": "Keep week navigation, statuses, substitute options, original assignee handling and the Top Performers view."
+    },
+    {
+      "id": "performers",
+      "name": "Top Performers",
+      "x": 3444,
+      "y": 0,
+      "bg": "surfaceContainerLow",
+      "length": 892,
+      "note": "Keep month filtering and rankings based on verified, completed assignments."
+    },
+    {
+      "id": "reports",
+      "name": "Reports",
+      "x": 3936,
+      "y": 0,
+      "bg": "surfaceContainerLow",
+      "length": 892,
+      "note": "Use real meeting and assignment counts and workspace departments."
+    },
+    {
+      "id": "export",
+      "name": "Export Studio",
+      "x": 4428,
+      "y": 0,
+      "bg": "surfaceContainerLow",
+      "length": 892,
+      "note": "Keep schedule poster rendering, month/week selection and existing Android sharing."
+    },
+    {
+      "id": "more",
+      "name": "More",
+      "x": 4920,
+      "y": 0,
+      "bg": "surfaceContainerLow",
+      "length": 892,
+      "note": "Render as the existing modal bottom sheet. Filter entries by account permission and keep profile and account actions."
+    },
+    {
+      "id": "settings",
+      "name": "Settings & Accounts",
+      "x": 5412,
+      "y": 0,
+      "bg": "surfaceContainerLow",
+      "length": 892,
+      "note": "Retain theme mode and palettes, notifications, app lock, workspace configuration, account administration, and manual or automatic backup according to workspace mode."
+    },
+    {
+      "id": "setup",
+      "name": "Choose a workspace",
+      "x": 5904,
+      "y": 0,
+      "bg": "surfaceContainerLow",
+      "length": 892,
+      "note": "Keep the local workspace on this device. Shared workspace signs in to the existing service without merging local data."
+    },
+    {
+      "id": "login",
+      "name": "Sign in",
+      "x": 6396,
+      "y": 0,
+      "bg": "surfaceContainerLow",
+      "length": 892,
+      "note": "Use the existing shared workspace authentication, secure password field, loading and error handling."
+    }
+  ],
+  "groups": [
+    {
+      "id": "home-0",
+      "x": 0,
+      "y": 0,
+      "axis": "x",
+      "items": [
+        {
+          "id": "home-0-item",
+          "kind": "topAppBar",
+          "label": "JW Task Scheduler",
+          "icon": "event_note",
+          "variant": "filled"
+        }
+      ]
+    },
+    {
+      "id": "home-1",
+      "x": 0,
+      "y": 788,
+      "axis": "x",
+      "items": [
+        {
+          "id": "home-1-item",
+          "kind": "bottomNav",
+          "label": "",
+          "icon": null,
+          "variant": "filled",
+          "tabs": [
+            {
+              "label": "Home",
+              "icon": "home"
+            },
+            {
+              "label": "Calendar",
+              "icon": "calendar_month"
+            },
+            {
+              "label": "Manage",
+              "icon": "event_available"
+            },
+            {
+              "label": "Export",
+              "icon": "ios_share"
+            },
+            {
+              "label": "More",
+              "icon": "more_horiz"
+            }
+          ],
+          "selected": 0,
+          "actions": {
+            "tab:0": {
+              "to": "home",
+              "transition": "fade"
+            },
+            "tab:1": {
+              "to": "calendar",
+              "transition": "fade"
+            },
+            "tab:2": {
+              "to": "manage",
+              "transition": "fade"
+            },
+            "tab:3": {
+              "to": "export",
+              "transition": "fade"
+            },
+            "tab:4": {
+              "to": "more",
+              "transition": "fade"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "home-2",
+      "x": 16,
+      "y": 104,
+      "axis": "x",
+      "items": [
+        {
+          "id": "home-2-item",
+          "kind": "text",
+          "label": "Good morning",
+          "icon": null,
+          "variant": "filled",
+          "size": 32,
+          "bold": true
+        }
+      ]
+    },
+    {
+      "id": "home-3",
+      "x": 16,
+      "y": 154,
+      "axis": "x",
+      "items": [
+        {
+          "id": "home-3-item",
+          "kind": "card",
+          "label": "Thursday Meeting",
+          "icon": "event",
+          "variant": "filled",
+          "size2": 132,
+          "noImage": true,
+          "fill": "primaryContainer",
+          "supporting": "Dec 3 · 7:00 PM · Open calendar",
+          "action": {
+            "to": "calendar",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "home-4",
+      "x": 16,
+      "y": 298,
+      "axis": "x",
+      "items": [
+        {
+          "id": "home-4-item",
+          "kind": "text",
+          "label": "Quick actions",
+          "icon": null,
+          "variant": "filled",
+          "size": 22,
+          "bold": true
+        }
+      ]
+    },
+    {
+      "id": "home-5",
+      "x": 16,
+      "y": 338,
+      "axis": "x",
+      "items": [
+        {
+          "id": "home-5-item",
+          "kind": "button",
+          "label": "Manage Schedule",
+          "icon": "event_available",
+          "variant": "tonal",
+          "size": 380,
+          "action": {
+            "to": "manage",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "home-6",
+      "x": 16,
+      "y": 406,
+      "axis": "x",
+      "items": [
+        {
+          "id": "home-6-item",
+          "kind": "button",
+          "label": "Task Review",
+          "icon": "fact_check",
+          "variant": "tonal",
+          "size": 380,
+          "action": {
+            "to": "review",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "home-7",
+      "x": 16,
+      "y": 474,
+      "axis": "x",
+      "items": [
+        {
+          "id": "home-7-item",
+          "kind": "card",
+          "label": "Task reviews",
+          "icon": "fact_check",
+          "variant": "filled",
+          "size2": 104,
+          "noImage": true,
+          "fill": "secondaryContainer",
+          "supporting": "4 past assignments need review",
+          "action": {
+            "to": "review",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "home-8",
+      "x": 16,
+      "y": 590,
+      "axis": "x",
+      "items": [
+        {
+          "id": "home-8-item",
+          "kind": "listItem",
+          "label": "Departments",
+          "icon": "groups",
+          "variant": "tonal",
+          "supporting": "View active members",
+          "icon2": "chevron_right",
+          "action": {
+            "to": "people",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "home-9",
+      "x": 16,
+      "y": 674,
+      "axis": "x",
+      "items": [
+        {
+          "id": "home-9-item",
+          "kind": "listItem",
+          "label": "Schedule Calendar",
+          "icon": "calendar_month",
+          "variant": "tonal",
+          "supporting": "See this week’s meetings",
+          "icon2": "chevron_right",
+          "action": {
+            "to": "calendar",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "calendar-10",
+      "x": 492,
+      "y": 0,
+      "axis": "x",
+      "items": [
+        {
+          "id": "calendar-10-item",
+          "kind": "topAppBar",
+          "label": "Schedule Calendar",
+          "icon": "event_note",
+          "variant": "filled"
+        }
+      ]
+    },
+    {
+      "id": "calendar-11",
+      "x": 492,
+      "y": 788,
+      "axis": "x",
+      "items": [
+        {
+          "id": "calendar-11-item",
+          "kind": "bottomNav",
+          "label": "",
+          "icon": null,
+          "variant": "filled",
+          "tabs": [
+            {
+              "label": "Home",
+              "icon": "home"
+            },
+            {
+              "label": "Calendar",
+              "icon": "calendar_month"
+            },
+            {
+              "label": "Manage",
+              "icon": "event_available"
+            },
+            {
+              "label": "Export",
+              "icon": "ios_share"
+            },
+            {
+              "label": "More",
+              "icon": "more_horiz"
+            }
+          ],
+          "selected": 1,
+          "actions": {
+            "tab:0": {
+              "to": "home",
+              "transition": "fade"
+            },
+            "tab:1": {
+              "to": "calendar",
+              "transition": "fade"
+            },
+            "tab:2": {
+              "to": "manage",
+              "transition": "fade"
+            },
+            "tab:3": {
+              "to": "export",
+              "transition": "fade"
+            },
+            "tab:4": {
+              "to": "more",
+              "transition": "fade"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "calendar-12",
+      "x": 508,
+      "y": 104,
+      "axis": "x",
+      "items": [
+        {
+          "id": "calendar-12-item",
+          "kind": "select",
+          "label": "Month",
+          "icon": null,
+          "variant": "outlined",
+          "tabs": [
+            {
+              "label": "December 2026"
+            }
+          ],
+          "selected": 0
+        }
+      ]
+    },
+    {
+      "id": "calendar-13",
+      "x": 508,
+      "y": 172,
+      "axis": "x",
+      "items": [
+        {
+          "id": "calendar-13-item",
+          "kind": "card",
+          "label": "December",
+          "icon": "calendar_month",
+          "variant": "filled",
+          "size2": 250,
+          "noImage": true,
+          "fill": "surfaceContainer",
+          "supporting": "Month grid · select a date to see its meetings"
+        }
+      ]
+    },
+    {
+      "id": "calendar-14",
+      "x": 508,
+      "y": 434,
+      "axis": "x",
+      "items": [
+        {
+          "id": "calendar-14-item",
+          "kind": "text",
+          "label": "Thursday, December 3",
+          "icon": null,
+          "variant": "filled",
+          "size": 22,
+          "bold": true
+        }
+      ]
+    },
+    {
+      "id": "calendar-15",
+      "x": 508,
+      "y": 474,
+      "axis": "x",
+      "items": [
+        {
+          "id": "calendar-15-item",
+          "kind": "listItem",
+          "label": "Thursday Meeting",
+          "icon": "event",
+          "variant": "tonal",
+          "supporting": "7:00 PM · Assignments",
+          "icon2": null
+        }
+      ]
+    },
+    {
+      "id": "manage-16",
+      "x": 984,
+      "y": 0,
+      "axis": "x",
+      "items": [
+        {
+          "id": "manage-16-item",
+          "kind": "topAppBar",
+          "label": "Manage Schedule",
+          "icon": "event_note",
+          "variant": "filled"
+        }
+      ]
+    },
+    {
+      "id": "manage-17",
+      "x": 984,
+      "y": 788,
+      "axis": "x",
+      "items": [
+        {
+          "id": "manage-17-item",
+          "kind": "bottomNav",
+          "label": "",
+          "icon": null,
+          "variant": "filled",
+          "tabs": [
+            {
+              "label": "Home",
+              "icon": "home"
+            },
+            {
+              "label": "Calendar",
+              "icon": "calendar_month"
+            },
+            {
+              "label": "Manage",
+              "icon": "event_available"
+            },
+            {
+              "label": "Export",
+              "icon": "ios_share"
+            },
+            {
+              "label": "More",
+              "icon": "more_horiz"
+            }
+          ],
+          "selected": 2,
+          "actions": {
+            "tab:0": {
+              "to": "home",
+              "transition": "fade"
+            },
+            "tab:1": {
+              "to": "calendar",
+              "transition": "fade"
+            },
+            "tab:2": {
+              "to": "manage",
+              "transition": "fade"
+            },
+            "tab:3": {
+              "to": "export",
+              "transition": "fade"
+            },
+            "tab:4": {
+              "to": "more",
+              "transition": "fade"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "manage-18",
+      "x": 1000,
+      "y": 104,
+      "axis": "x",
+      "items": [
+        {
+          "id": "manage-18-item",
+          "kind": "select",
+          "label": "Month",
+          "icon": null,
+          "variant": "outlined",
+          "tabs": [
+            {
+              "label": "December 2026"
+            }
+          ],
+          "selected": 0
+        }
+      ]
+    },
+    {
+      "id": "manage-19",
+      "x": 1000,
+      "y": 172,
+      "axis": "x",
+      "items": [
+        {
+          "id": "manage-19-item",
+          "kind": "select",
+          "label": "Week",
+          "icon": null,
+          "variant": "outlined",
+          "tabs": [
+            {
+              "label": "Nov 29 – Dec 5"
+            }
+          ],
+          "selected": 0
+        }
+      ]
+    },
+    {
+      "id": "manage-20",
+      "x": 1000,
+      "y": 240,
+      "axis": "x",
+      "items": [
+        {
+          "id": "manage-20-item",
+          "kind": "chip",
+          "label": "All Departments",
+          "icon": "filter_list",
+          "variant": "filled",
+          "checked": true
+        }
+      ]
+    },
+    {
+      "id": "manage-21",
+      "x": 1000,
+      "y": 284,
+      "axis": "x",
+      "items": [
+        {
+          "id": "manage-21-item",
+          "kind": "switch",
+          "label": "Open only",
+          "icon": null,
+          "variant": "filled",
+          "size": 380
+        }
+      ]
+    },
+    {
+      "id": "manage-22",
+      "x": 1000,
+      "y": 344,
+      "axis": "x",
+      "items": [
+        {
+          "id": "manage-22-item",
+          "kind": "card",
+          "label": "Thursday, Dec 3",
+          "icon": "event",
+          "variant": "filled",
+          "size2": 88,
+          "noImage": true,
+          "fill": "secondaryContainer",
+          "supporting": "7:00 PM · 2 of 3 filled"
+        }
+      ]
+    },
+    {
+      "id": "manage-23",
+      "x": 1000,
+      "y": 444,
+      "axis": "x",
+      "items": [
+        {
+          "id": "manage-23-item",
+          "kind": "listItem",
+          "label": "Microphone 1",
+          "icon": "mic",
+          "variant": "tonal",
+          "supporting": "Unassigned",
+          "icon2": "chevron_right",
+          "action": {
+            "to": "assign",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "manage-24",
+      "x": 1000,
+      "y": 528,
+      "axis": "x",
+      "items": [
+        {
+          "id": "manage-24-item",
+          "kind": "listItem",
+          "label": "Sound",
+          "icon": "headphones",
+          "variant": "tonal",
+          "supporting": "Assigned",
+          "icon2": "chevron_right",
+          "action": {
+            "to": "assign",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "assign-25",
+      "x": 1476,
+      "y": 0,
+      "axis": "x",
+      "items": [
+        {
+          "id": "assign-25-item",
+          "kind": "topAppBar",
+          "label": "Assign task",
+          "icon": "arrow_back",
+          "variant": "filled",
+          "actions": {
+            "icon": {
+              "to": "back",
+              "transition": "slide"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "assign-26",
+      "x": 1492,
+      "y": 104,
+      "axis": "x",
+      "items": [
+        {
+          "id": "assign-26-item",
+          "kind": "card",
+          "label": "Microphone 1",
+          "icon": "mic",
+          "variant": "filled",
+          "size2": 104,
+          "noImage": true,
+          "fill": "primaryContainer",
+          "supporting": "Thursday, Dec 3 · 7:00 PM"
+        }
+      ]
+    },
+    {
+      "id": "assign-27",
+      "x": 1492,
+      "y": 220,
+      "axis": "x",
+      "items": [
+        {
+          "id": "assign-27-item",
+          "kind": "listItem",
+          "label": "Unassigned",
+          "icon": "person_remove",
+          "variant": "tonal",
+          "supporting": "Clear this assignment",
+          "icon2": "chevron_right",
+          "action": {
+            "to": "back",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "assign-28",
+      "x": 1492,
+      "y": 304,
+      "axis": "x",
+      "items": [
+        {
+          "id": "assign-28-item",
+          "kind": "listItem",
+          "label": "Eligible member",
+          "icon": "person",
+          "variant": "tonal",
+          "supporting": "Select this person",
+          "icon2": "chevron_right",
+          "action": {
+            "to": "back",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "people-29",
+      "x": 1968,
+      "y": 0,
+      "axis": "x",
+      "items": [
+        {
+          "id": "people-29-item",
+          "kind": "topAppBar",
+          "label": "People Directory",
+          "icon": "event_note",
+          "variant": "filled"
+        }
+      ]
+    },
+    {
+      "id": "people-30",
+      "x": 1968,
+      "y": 788,
+      "axis": "x",
+      "items": [
+        {
+          "id": "people-30-item",
+          "kind": "bottomNav",
+          "label": "",
+          "icon": null,
+          "variant": "filled",
+          "tabs": [
+            {
+              "label": "Home",
+              "icon": "home"
+            },
+            {
+              "label": "Calendar",
+              "icon": "calendar_month"
+            },
+            {
+              "label": "Manage",
+              "icon": "event_available"
+            },
+            {
+              "label": "Export",
+              "icon": "ios_share"
+            },
+            {
+              "label": "More",
+              "icon": "more_horiz"
+            }
+          ],
+          "selected": 4,
+          "actions": {
+            "tab:0": {
+              "to": "home",
+              "transition": "fade"
+            },
+            "tab:1": {
+              "to": "calendar",
+              "transition": "fade"
+            },
+            "tab:2": {
+              "to": "manage",
+              "transition": "fade"
+            },
+            "tab:3": {
+              "to": "export",
+              "transition": "fade"
+            },
+            "tab:4": {
+              "to": "more",
+              "transition": "fade"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "people-31",
+      "x": 1984,
+      "y": 104,
+      "axis": "x",
+      "items": [
+        {
+          "id": "people-31-item",
+          "kind": "searchBar",
+          "label": "Search people",
+          "icon": "search",
+          "variant": "filled"
+        }
+      ]
+    },
+    {
+      "id": "people-32",
+      "x": 1984,
+      "y": 172,
+      "axis": "x",
+      "items": [
+        {
+          "id": "people-32-item",
+          "kind": "chip",
+          "label": "Active",
+          "icon": "group",
+          "variant": "filled",
+          "checked": true
+        }
+      ]
+    },
+    {
+      "id": "people-33",
+      "x": 1984,
+      "y": 216,
+      "axis": "x",
+      "items": [
+        {
+          "id": "people-33-item",
+          "kind": "listItem",
+          "label": "Member name",
+          "icon": "person",
+          "variant": "tonal",
+          "supporting": "Group 1 · Audio / Video",
+          "icon2": "chevron_right",
+          "action": {
+            "to": "person",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "people-34",
+      "x": 1984,
+      "y": 300,
+      "axis": "x",
+      "items": [
+        {
+          "id": "people-34-item",
+          "kind": "button",
+          "label": "Add person",
+          "icon": "person_add",
+          "variant": "filled",
+          "size": 380,
+          "action": {
+            "to": "person",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "person-35",
+      "x": 2460,
+      "y": 0,
+      "axis": "x",
+      "items": [
+        {
+          "id": "person-35-item",
+          "kind": "topAppBar",
+          "label": "Edit person",
+          "icon": "arrow_back",
+          "variant": "filled",
+          "actions": {
+            "icon": {
+              "to": "back",
+              "transition": "slide"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "person-36",
+      "x": 2476,
+      "y": 104,
+      "axis": "x",
+      "items": [
+        {
+          "id": "person-36-item",
+          "kind": "textField",
+          "label": "Name",
+          "icon": "person",
+          "variant": "outlined"
+        }
+      ]
+    },
+    {
+      "id": "person-37",
+      "x": 2476,
+      "y": 172,
+      "axis": "x",
+      "items": [
+        {
+          "id": "person-37-item",
+          "kind": "select",
+          "label": "Group",
+          "icon": null,
+          "variant": "outlined",
+          "tabs": [
+            {
+              "label": "Group 1"
+            },
+            {
+              "label": "Group 2"
+            }
+          ],
+          "selected": 0
+        }
+      ]
+    },
+    {
+      "id": "person-38",
+      "x": 2476,
+      "y": 240,
+      "axis": "x",
+      "items": [
+        {
+          "id": "person-38-item",
+          "kind": "switch",
+          "label": "Active",
+          "icon": null,
+          "variant": "filled",
+          "size": 380,
+          "checked": true
+        }
+      ]
+    },
+    {
+      "id": "person-39",
+      "x": 2476,
+      "y": 300,
+      "axis": "x",
+      "items": [
+        {
+          "id": "person-39-item",
+          "kind": "button",
+          "label": "Save",
+          "icon": null,
+          "variant": "filled",
+          "size": 380,
+          "note": "Validate and save using the existing workspace.",
+          "action": {
+            "to": "back",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "review-40",
+      "x": 2952,
+      "y": 0,
+      "axis": "x",
+      "items": [
+        {
+          "id": "review-40-item",
+          "kind": "topAppBar",
+          "label": "Task Review",
+          "icon": "event_note",
+          "variant": "filled"
+        }
+      ]
+    },
+    {
+      "id": "review-41",
+      "x": 2952,
+      "y": 788,
+      "axis": "x",
+      "items": [
+        {
+          "id": "review-41-item",
+          "kind": "bottomNav",
+          "label": "",
+          "icon": null,
+          "variant": "filled",
+          "tabs": [
+            {
+              "label": "Home",
+              "icon": "home"
+            },
+            {
+              "label": "Calendar",
+              "icon": "calendar_month"
+            },
+            {
+              "label": "Manage",
+              "icon": "event_available"
+            },
+            {
+              "label": "Export",
+              "icon": "ios_share"
+            },
+            {
+              "label": "More",
+              "icon": "more_horiz"
+            }
+          ],
+          "selected": 4,
+          "actions": {
+            "tab:0": {
+              "to": "home",
+              "transition": "fade"
+            },
+            "tab:1": {
+              "to": "calendar",
+              "transition": "fade"
+            },
+            "tab:2": {
+              "to": "manage",
+              "transition": "fade"
+            },
+            "tab:3": {
+              "to": "export",
+              "transition": "fade"
+            },
+            "tab:4": {
+              "to": "more",
+              "transition": "fade"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "review-42",
+      "x": 2968,
+      "y": 104,
+      "axis": "x",
+      "items": [
+        {
+          "id": "review-42-item",
+          "kind": "select",
+          "label": "Week",
+          "icon": null,
+          "variant": "outlined",
+          "tabs": [
+            {
+              "label": "Nov 29 – Dec 5"
+            }
+          ],
+          "selected": 0
+        }
+      ]
+    },
+    {
+      "id": "review-43",
+      "x": 2968,
+      "y": 172,
+      "axis": "x",
+      "items": [
+        {
+          "id": "review-43-item",
+          "kind": "card",
+          "label": "Pending reviews",
+          "icon": "fact_check",
+          "variant": "filled",
+          "size2": 104,
+          "noImage": true,
+          "fill": "secondaryContainer",
+          "supporting": "Past assignments that need a status"
+        }
+      ]
+    },
+    {
+      "id": "review-44",
+      "x": 2968,
+      "y": 288,
+      "axis": "x",
+      "items": [
+        {
+          "id": "review-44-item",
+          "kind": "listItem",
+          "label": "Microphone 1",
+          "icon": "mic",
+          "variant": "tonal",
+          "supporting": "Thursday Meeting · Dec 3",
+          "icon2": null
+        }
+      ]
+    },
+    {
+      "id": "review-45",
+      "x": 2968,
+      "y": 372,
+      "axis": "x",
+      "items": [
+        {
+          "id": "review-45-item",
+          "kind": "chip",
+          "label": "Completed",
+          "icon": "check",
+          "variant": "filled"
+        }
+      ]
+    },
+    {
+      "id": "review-46",
+      "x": 2968,
+      "y": 416,
+      "axis": "x",
+      "items": [
+        {
+          "id": "review-46-item",
+          "kind": "chip",
+          "label": "Missed",
+          "icon": "close",
+          "variant": "filled"
+        }
+      ]
+    },
+    {
+      "id": "review-47",
+      "x": 2968,
+      "y": 460,
+      "axis": "x",
+      "items": [
+        {
+          "id": "review-47-item",
+          "kind": "chip",
+          "label": "Excused",
+          "icon": "remove",
+          "variant": "filled"
+        }
+      ]
+    },
+    {
+      "id": "review-48",
+      "x": 2968,
+      "y": 504,
+      "axis": "x",
+      "items": [
+        {
+          "id": "review-48-item",
+          "kind": "listItem",
+          "label": "Top Performers",
+          "icon": "leaderboard",
+          "variant": "tonal",
+          "supporting": "Completed assignments",
+          "icon2": "chevron_right",
+          "action": {
+            "to": "performers",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "performers-49",
+      "x": 3444,
+      "y": 0,
+      "axis": "x",
+      "items": [
+        {
+          "id": "performers-49-item",
+          "kind": "topAppBar",
+          "label": "Top Performers",
+          "icon": "event_note",
+          "variant": "filled"
+        }
+      ]
+    },
+    {
+      "id": "performers-50",
+      "x": 3444,
+      "y": 788,
+      "axis": "x",
+      "items": [
+        {
+          "id": "performers-50-item",
+          "kind": "bottomNav",
+          "label": "",
+          "icon": null,
+          "variant": "filled",
+          "tabs": [
+            {
+              "label": "Home",
+              "icon": "home"
+            },
+            {
+              "label": "Calendar",
+              "icon": "calendar_month"
+            },
+            {
+              "label": "Manage",
+              "icon": "event_available"
+            },
+            {
+              "label": "Export",
+              "icon": "ios_share"
+            },
+            {
+              "label": "More",
+              "icon": "more_horiz"
+            }
+          ],
+          "selected": 4,
+          "actions": {
+            "tab:0": {
+              "to": "home",
+              "transition": "fade"
+            },
+            "tab:1": {
+              "to": "calendar",
+              "transition": "fade"
+            },
+            "tab:2": {
+              "to": "manage",
+              "transition": "fade"
+            },
+            "tab:3": {
+              "to": "export",
+              "transition": "fade"
+            },
+            "tab:4": {
+              "to": "more",
+              "transition": "fade"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "performers-51",
+      "x": 3460,
+      "y": 104,
+      "axis": "x",
+      "items": [
+        {
+          "id": "performers-51-item",
+          "kind": "select",
+          "label": "Month",
+          "icon": null,
+          "variant": "outlined",
+          "tabs": [
+            {
+              "label": "December 2026"
+            }
+          ],
+          "selected": 0
+        }
+      ]
+    },
+    {
+      "id": "performers-52",
+      "x": 3460,
+      "y": 172,
+      "axis": "x",
+      "items": [
+        {
+          "id": "performers-52-item",
+          "kind": "listItem",
+          "label": "Member name",
+          "icon": "emoji_events",
+          "variant": "tonal",
+          "supporting": "8 completed assignments",
+          "icon2": null
+        }
+      ]
+    },
+    {
+      "id": "reports-53",
+      "x": 3936,
+      "y": 0,
+      "axis": "x",
+      "items": [
+        {
+          "id": "reports-53-item",
+          "kind": "topAppBar",
+          "label": "Reports",
+          "icon": "event_note",
+          "variant": "filled"
+        }
+      ]
+    },
+    {
+      "id": "reports-54",
+      "x": 3936,
+      "y": 788,
+      "axis": "x",
+      "items": [
+        {
+          "id": "reports-54-item",
+          "kind": "bottomNav",
+          "label": "",
+          "icon": null,
+          "variant": "filled",
+          "tabs": [
+            {
+              "label": "Home",
+              "icon": "home"
+            },
+            {
+              "label": "Calendar",
+              "icon": "calendar_month"
+            },
+            {
+              "label": "Manage",
+              "icon": "event_available"
+            },
+            {
+              "label": "Export",
+              "icon": "ios_share"
+            },
+            {
+              "label": "More",
+              "icon": "more_horiz"
+            }
+          ],
+          "selected": 4,
+          "actions": {
+            "tab:0": {
+              "to": "home",
+              "transition": "fade"
+            },
+            "tab:1": {
+              "to": "calendar",
+              "transition": "fade"
+            },
+            "tab:2": {
+              "to": "manage",
+              "transition": "fade"
+            },
+            "tab:3": {
+              "to": "export",
+              "transition": "fade"
+            },
+            "tab:4": {
+              "to": "more",
+              "transition": "fade"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "reports-55",
+      "x": 3952,
+      "y": 104,
+      "axis": "x",
+      "items": [
+        {
+          "id": "reports-55-item",
+          "kind": "card",
+          "label": "Schedule coverage",
+          "icon": "analytics",
+          "variant": "filled",
+          "size2": 104,
+          "noImage": true,
+          "fill": "primaryContainer",
+          "supporting": "75% · Current month"
+        }
+      ]
+    },
+    {
+      "id": "reports-56",
+      "x": 3952,
+      "y": 220,
+      "axis": "x",
+      "items": [
+        {
+          "id": "reports-56-item",
+          "kind": "linearProgress",
+          "label": "",
+          "icon": null,
+          "variant": "filled",
+          "value": 75,
+          "wavy": true,
+          "trackThickness": 6
+        }
+      ]
+    },
+    {
+      "id": "reports-57",
+      "x": 3952,
+      "y": 256,
+      "axis": "x",
+      "items": [
+        {
+          "id": "reports-57-item",
+          "kind": "text",
+          "label": "Department coverage",
+          "icon": null,
+          "variant": "filled",
+          "size": 22,
+          "bold": true
+        }
+      ]
+    },
+    {
+      "id": "reports-58",
+      "x": 3952,
+      "y": 296,
+      "axis": "x",
+      "items": [
+        {
+          "id": "reports-58-item",
+          "kind": "listItem",
+          "label": "Mic Men",
+          "icon": "mic",
+          "variant": "tonal",
+          "supporting": "6 of 8 positions filled",
+          "icon2": null
+        }
+      ]
+    },
+    {
+      "id": "reports-59",
+      "x": 3952,
+      "y": 380,
+      "axis": "x",
+      "items": [
+        {
+          "id": "reports-59-item",
+          "kind": "listItem",
+          "label": "Audio / Video",
+          "icon": "headphones",
+          "variant": "tonal",
+          "supporting": "3 of 4 positions filled",
+          "icon2": null
+        }
+      ]
+    },
+    {
+      "id": "export-60",
+      "x": 4428,
+      "y": 0,
+      "axis": "x",
+      "items": [
+        {
+          "id": "export-60-item",
+          "kind": "topAppBar",
+          "label": "Export Studio",
+          "icon": "event_note",
+          "variant": "filled"
+        }
+      ]
+    },
+    {
+      "id": "export-61",
+      "x": 4428,
+      "y": 788,
+      "axis": "x",
+      "items": [
+        {
+          "id": "export-61-item",
+          "kind": "bottomNav",
+          "label": "",
+          "icon": null,
+          "variant": "filled",
+          "tabs": [
+            {
+              "label": "Home",
+              "icon": "home"
+            },
+            {
+              "label": "Calendar",
+              "icon": "calendar_month"
+            },
+            {
+              "label": "Manage",
+              "icon": "event_available"
+            },
+            {
+              "label": "Export",
+              "icon": "ios_share"
+            },
+            {
+              "label": "More",
+              "icon": "more_horiz"
+            }
+          ],
+          "selected": 3,
+          "actions": {
+            "tab:0": {
+              "to": "home",
+              "transition": "fade"
+            },
+            "tab:1": {
+              "to": "calendar",
+              "transition": "fade"
+            },
+            "tab:2": {
+              "to": "manage",
+              "transition": "fade"
+            },
+            "tab:3": {
+              "to": "export",
+              "transition": "fade"
+            },
+            "tab:4": {
+              "to": "more",
+              "transition": "fade"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "export-62",
+      "x": 4444,
+      "y": 104,
+      "axis": "x",
+      "items": [
+        {
+          "id": "export-62-item",
+          "kind": "select",
+          "label": "Month",
+          "icon": null,
+          "variant": "outlined",
+          "tabs": [
+            {
+              "label": "December 2026"
+            }
+          ],
+          "selected": 0
+        }
+      ]
+    },
+    {
+      "id": "export-63",
+      "x": 4444,
+      "y": 172,
+      "axis": "x",
+      "items": [
+        {
+          "id": "export-63-item",
+          "kind": "select",
+          "label": "Week",
+          "icon": null,
+          "variant": "outlined",
+          "tabs": [
+            {
+              "label": "Nov 29 – Dec 5"
+            }
+          ],
+          "selected": 0
+        }
+      ]
+    },
+    {
+      "id": "export-64",
+      "x": 4444,
+      "y": 240,
+      "axis": "x",
+      "items": [
+        {
+          "id": "export-64-item",
+          "kind": "card",
+          "label": "Schedule poster",
+          "icon": "image",
+          "variant": "filled",
+          "size2": 240,
+          "noImage": true,
+          "fill": "surfaceContainer",
+          "supporting": "Preview of this week’s assignments"
+        }
+      ]
+    },
+    {
+      "id": "export-65",
+      "x": 4444,
+      "y": 492,
+      "axis": "x",
+      "items": [
+        {
+          "id": "export-65-item",
+          "kind": "button",
+          "label": "Share schedule",
+          "icon": "ios_share",
+          "variant": "filled",
+          "size": 380,
+          "note": "Use the native share sheet and the existing generated poster."
+        }
+      ]
+    },
+    {
+      "id": "more-66",
+      "x": 4920,
+      "y": 0,
+      "axis": "x",
+      "items": [
+        {
+          "id": "more-66-item",
+          "kind": "topAppBar",
+          "label": "More",
+          "icon": "event_note",
+          "variant": "filled"
+        }
+      ]
+    },
+    {
+      "id": "more-67",
+      "x": 4920,
+      "y": 788,
+      "axis": "x",
+      "items": [
+        {
+          "id": "more-67-item",
+          "kind": "bottomNav",
+          "label": "",
+          "icon": null,
+          "variant": "filled",
+          "tabs": [
+            {
+              "label": "Home",
+              "icon": "home"
+            },
+            {
+              "label": "Calendar",
+              "icon": "calendar_month"
+            },
+            {
+              "label": "Manage",
+              "icon": "event_available"
+            },
+            {
+              "label": "Export",
+              "icon": "ios_share"
+            },
+            {
+              "label": "More",
+              "icon": "more_horiz"
+            }
+          ],
+          "selected": 4,
+          "actions": {
+            "tab:0": {
+              "to": "home",
+              "transition": "fade"
+            },
+            "tab:1": {
+              "to": "calendar",
+              "transition": "fade"
+            },
+            "tab:2": {
+              "to": "manage",
+              "transition": "fade"
+            },
+            "tab:3": {
+              "to": "export",
+              "transition": "fade"
+            },
+            "tab:4": {
+              "to": "more",
+              "transition": "fade"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "more-68",
+      "x": 4936,
+      "y": 104,
+      "axis": "x",
+      "items": [
+        {
+          "id": "more-68-item",
+          "kind": "listItem",
+          "label": "People Directory",
+          "icon": "groups",
+          "variant": "tonal",
+          "supporting": "Members and departments",
+          "icon2": "chevron_right",
+          "action": {
+            "to": "people",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "more-69",
+      "x": 4936,
+      "y": 188,
+      "axis": "x",
+      "items": [
+        {
+          "id": "more-69-item",
+          "kind": "listItem",
+          "label": "Reports",
+          "icon": "analytics",
+          "variant": "tonal",
+          "supporting": "Schedule coverage",
+          "icon2": "chevron_right",
+          "action": {
+            "to": "reports",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "more-70",
+      "x": 4936,
+      "y": 272,
+      "axis": "x",
+      "items": [
+        {
+          "id": "more-70-item",
+          "kind": "listItem",
+          "label": "Task Review",
+          "icon": "fact_check",
+          "variant": "tonal",
+          "supporting": "Review completed meetings",
+          "icon2": "chevron_right",
+          "action": {
+            "to": "review",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "more-71",
+      "x": 4936,
+      "y": 356,
+      "axis": "x",
+      "items": [
+        {
+          "id": "more-71-item",
+          "kind": "listItem",
+          "label": "Settings & Accounts",
+          "icon": "settings",
+          "variant": "tonal",
+          "supporting": "Appearance, security and data",
+          "icon2": "chevron_right",
+          "action": {
+            "to": "settings",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "more-72",
+      "x": 4936,
+      "y": 440,
+      "axis": "x",
+      "items": [
+        {
+          "id": "more-72-item",
+          "kind": "listItem",
+          "label": "Profile",
+          "icon": "account_circle",
+          "variant": "tonal",
+          "supporting": "Manage your profile",
+          "icon2": null
+        }
+      ]
+    },
+    {
+      "id": "settings-73",
+      "x": 5412,
+      "y": 0,
+      "axis": "x",
+      "items": [
+        {
+          "id": "settings-73-item",
+          "kind": "topAppBar",
+          "label": "Settings & Accounts",
+          "icon": "event_note",
+          "variant": "filled"
+        }
+      ]
+    },
+    {
+      "id": "settings-74",
+      "x": 5412,
+      "y": 788,
+      "axis": "x",
+      "items": [
+        {
+          "id": "settings-74-item",
+          "kind": "bottomNav",
+          "label": "",
+          "icon": null,
+          "variant": "filled",
+          "tabs": [
+            {
+              "label": "Home",
+              "icon": "home"
+            },
+            {
+              "label": "Calendar",
+              "icon": "calendar_month"
+            },
+            {
+              "label": "Manage",
+              "icon": "event_available"
+            },
+            {
+              "label": "Export",
+              "icon": "ios_share"
+            },
+            {
+              "label": "More",
+              "icon": "more_horiz"
+            }
+          ],
+          "selected": 4,
+          "actions": {
+            "tab:0": {
+              "to": "home",
+              "transition": "fade"
+            },
+            "tab:1": {
+              "to": "calendar",
+              "transition": "fade"
+            },
+            "tab:2": {
+              "to": "manage",
+              "transition": "fade"
+            },
+            "tab:3": {
+              "to": "export",
+              "transition": "fade"
+            },
+            "tab:4": {
+              "to": "more",
+              "transition": "fade"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "settings-75",
+      "x": 5428,
+      "y": 104,
+      "axis": "x",
+      "items": [
+        {
+          "id": "settings-75-item",
+          "kind": "listItem",
+          "label": "Appearance",
+          "icon": "palette",
+          "variant": "tonal",
+          "supporting": "System, light or dark · Forest, Ocean, Teal or Amber",
+          "icon2": null
+        }
+      ]
+    },
+    {
+      "id": "settings-76",
+      "x": 5428,
+      "y": 188,
+      "axis": "x",
+      "items": [
+        {
+          "id": "settings-76-item",
+          "kind": "listItem",
+          "label": "Notifications",
+          "icon": "notifications",
+          "variant": "tonal",
+          "supporting": "Assignment reminders",
+          "icon2": null
+        }
+      ]
+    },
+    {
+      "id": "settings-77",
+      "x": 5428,
+      "y": 272,
+      "axis": "x",
+      "items": [
+        {
+          "id": "settings-77-item",
+          "kind": "listItem",
+          "label": "Security",
+          "icon": "lock",
+          "variant": "tonal",
+          "supporting": "App lock and biometrics",
+          "icon2": null
+        }
+      ]
+    },
+    {
+      "id": "settings-78",
+      "x": 5428,
+      "y": 356,
+      "axis": "x",
+      "items": [
+        {
+          "id": "settings-78-item",
+          "kind": "listItem",
+          "label": "Workspace",
+          "icon": "settings",
+          "variant": "tonal",
+          "supporting": "Meetings and departments",
+          "icon2": null
+        }
+      ]
+    },
+    {
+      "id": "settings-79",
+      "x": 5428,
+      "y": 440,
+      "axis": "x",
+      "items": [
+        {
+          "id": "settings-79-item",
+          "kind": "listItem",
+          "label": "Data & Backup",
+          "icon": "backup",
+          "variant": "tonal",
+          "supporting": "Back up or restore this device",
+          "icon2": null
+        }
+      ]
+    },
+    {
+      "id": "settings-80",
+      "x": 5428,
+      "y": 524,
+      "axis": "x",
+      "items": [
+        {
+          "id": "settings-80-item",
+          "kind": "listItem",
+          "label": "Accounts",
+          "icon": "manage_accounts",
+          "variant": "tonal",
+          "supporting": "Manage shared workspace access",
+          "icon2": null
+        }
+      ]
+    },
+    {
+      "id": "setup-81",
+      "x": 5904,
+      "y": 0,
+      "axis": "x",
+      "items": [
+        {
+          "id": "setup-81-item",
+          "kind": "topAppBar",
+          "label": "Choose a workspace",
+          "icon": "arrow_back",
+          "variant": "filled"
+        }
+      ]
+    },
+    {
+      "id": "setup-82",
+      "x": 5920,
+      "y": 104,
+      "axis": "x",
+      "items": [
+        {
+          "id": "setup-82-item",
+          "kind": "card",
+          "label": "Local workspace",
+          "icon": "smartphone",
+          "variant": "filled",
+          "size2": 104,
+          "noImage": true,
+          "fill": "primaryContainer",
+          "supporting": "Use the scheduler on this device"
+        }
+      ]
+    },
+    {
+      "id": "setup-83",
+      "x": 5920,
+      "y": 220,
+      "axis": "x",
+      "items": [
+        {
+          "id": "setup-83-item",
+          "kind": "textField",
+          "label": "Congregation name",
+          "icon": null,
+          "variant": "outlined"
+        }
+      ]
+    },
+    {
+      "id": "setup-84",
+      "x": 5920,
+      "y": 288,
+      "axis": "x",
+      "items": [
+        {
+          "id": "setup-84-item",
+          "kind": "button",
+          "label": "Start local workspace",
+          "icon": "arrow_forward",
+          "variant": "filled",
+          "size": 380,
+          "action": {
+            "to": "home",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "setup-85",
+      "x": 5920,
+      "y": 356,
+      "axis": "x",
+      "items": [
+        {
+          "id": "setup-85-item",
+          "kind": "card",
+          "label": "Shared workspace",
+          "icon": "cloud",
+          "variant": "filled",
+          "size2": 104,
+          "noImage": true,
+          "fill": "secondaryContainer",
+          "supporting": "Sign in to access a shared schedule",
+          "action": {
+            "to": "login",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "setup-86",
+      "x": 5920,
+      "y": 472,
+      "axis": "x",
+      "items": [
+        {
+          "id": "setup-86-item",
+          "kind": "button",
+          "label": "Sign in",
+          "icon": "login",
+          "variant": "tonal",
+          "size": 380,
+          "action": {
+            "to": "login",
+            "transition": "slide"
+          }
+        }
+      ]
+    },
+    {
+      "id": "login-87",
+      "x": 6396,
+      "y": 0,
+      "axis": "x",
+      "items": [
+        {
+          "id": "login-87-item",
+          "kind": "topAppBar",
+          "label": "Sign in",
+          "icon": "arrow_back",
+          "variant": "filled",
+          "actions": {
+            "icon": {
+              "to": "back",
+              "transition": "slide"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "login-88",
+      "x": 6412,
+      "y": 104,
+      "axis": "x",
+      "items": [
+        {
+          "id": "login-88-item",
+          "kind": "textField",
+          "label": "Email or username",
+          "icon": "person",
+          "variant": "outlined"
+        }
+      ]
+    },
+    {
+      "id": "login-89",
+      "x": 6412,
+      "y": 172,
+      "axis": "x",
+      "items": [
+        {
+          "id": "login-89-item",
+          "kind": "textField",
+          "label": "Password",
+          "icon": "lock",
+          "variant": "outlined"
+        }
+      ]
+    },
+    {
+      "id": "login-90",
+      "x": 6412,
+      "y": 240,
+      "axis": "x",
+      "items": [
+        {
+          "id": "login-90-item",
+          "kind": "button",
+          "label": "Sign in",
+          "icon": "login",
+          "variant": "filled",
+          "size": 380,
+          "action": {
+            "to": "home",
+            "transition": "slide"
+          }
+        }
+      ]
+    }
+  ]
+}

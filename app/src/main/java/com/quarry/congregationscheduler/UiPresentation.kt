@@ -7,6 +7,7 @@ import kotlin.math.min
 
 internal fun uiPageTitle(page: String): String = when (page) {
     "Schedule", "Manage Schedule" -> "Manage Schedule"
+    "Export Studio" -> "Export schedule"
     "Settings & accounts", "Settings & Accounts" -> "Settings & Accounts"
     else -> page
 }

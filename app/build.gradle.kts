@@ -18,8 +18,8 @@ android {
         applicationId = "com.quarry.congregationscheduler"
         minSdk = 24
         targetSdk = 35
-        versionCode = 82
-        versionName = "1.0.77"
+        versionCode = 83
+        versionName = "1.0.78"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["appLabel"] = "JW Task Scheduler"
     }
@@ -86,3 +86,29 @@ dependencies {
 // The supplied Firebase app is registered for the release package only.
 // TEST builds retain their separate package and do not register production devices.
 tasks.matching { it.name.startsWith("process") && it.name.endsWith("GoogleServices") && it.name.contains("Debug") }.configureEach { enabled = false }
+
+
+abstract class PackageChangelog : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val source: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val assetsDirectory: DirectoryProperty
+
+    @TaskAction
+    fun packageChangelog() {
+        source.get().asFile.copyTo(assetsDirectory.file("CHANGELOG.md").get().asFile, overwrite = true)
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val packageChangelog = tasks.register<PackageChangelog>(
+            "package${variant.name.replaceFirstChar(Char::uppercase)}Changelog"
+        ) {
+            source.set(rootProject.layout.projectDirectory.file("CHANGELOG.md"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(packageChangelog, PackageChangelog::assetsDirectory)
+    }
+}

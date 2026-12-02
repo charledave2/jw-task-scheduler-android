@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.78
+- Align Task Review, Top Performers, and People Directory with the shared Material 3 styles, including the personnel and substitute dialogs.
+- Speed up Calendar navigation, weekly schedule loading, performance history, and Export previews. Load directory photos and long dialog lists as needed.
+- Remove Quick actions from Home.
+- Fix dark-mode splash title contrast and refresh the launcher icon with a layered assignment card.
+- Improve button alignment on narrow screens and at large text sizes, and add a calendar check adaptive icon.
+- Use the selected palette in the app brand mark and keep the poster’s print palette independent.
+- Replace Ocean’s lavender accents with blue-green tones and refresh circular loading indicators.
+- Simplify the Export month selector and show only the congregation name in the poster footer.
+- Give Profile its own Material 3 sheet and simplify labels in People, Reviews, and Accounts.
+- Browse Manage Schedule by week, filter open assignments, and pick eligible people in a bottom sheet.
+- Remove the phone security settings shortcut from the biometric card.
+- Refresh the Android interface with shared Material 3 typography, palettes, loading and transitions.
+- Show a day agenda below the Calendar and open assignment details from the meeting row.
+- Organize Settings and Workspace setup, and remove the test notification controls.
+- Simplify Home and add developer credits, release notes, and the GitHub repository to About.
+
 ## 1.0.77
 - Add selectable Forest, Ocean, Teal, and Amber accent palettes.
 - Add System, Light, and Dark appearance choices; keep theme and palette selections after restart.

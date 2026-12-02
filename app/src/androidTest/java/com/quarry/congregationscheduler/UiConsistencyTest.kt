@@ -76,6 +76,20 @@ class UiConsistencyTest {
         assertEquals("Zoom 100%", compose.onNodeWithTag("schedule-preview").fetchSemanticsNode().config[SemanticsProperties.StateDescription])
         screenshot("preview-fit")
     }
+    @Test fun personnelGroupPickerRemainsSelectableInDarkModeAtLargeText() {
+        compose.runOnIdle {
+            compose.activity.reviewDark = true
+            compose.activity.reviewFontScale = 2f
+            compose.activity.screen = "person"
+        }
+        compose.onNodeWithText("Group 2").performScrollTo().performClick()
+        compose.onNodeWithText("Choose a group").assertIsDisplayed()
+        val radioOption = SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
+        compose.onNode(hasText("Group 2") and radioOption).assertIsSelected()
+        compose.onNode(hasText("Group 3") and radioOption).assertIsNotSelected().performClick()
+        compose.onNodeWithText("Choose a group").assertDoesNotExist()
+        compose.onNodeWithText("Group 3").assertIsDisplayed()
+    }
     @Test fun personDialogFitsPortraitLandscapeTabletAndLargeFontWithKeyboard() {
         try {
             device.executeShellCommand("settings put secure show_ime_with_hard_keyboard 1")
@@ -123,10 +137,8 @@ class UiConsistencyTest {
                 screenshot("preview-$name")
                 compose.runOnIdle { compose.activity.screen = "status"; compose.activity.panel = NotificationPanelState.Ready("Sample Brother", true, 1) }
                 screenshot("notification-$name-before-scroll")
-                compose.onNodeWithTag("notification-test").performScrollTo().assertIsDisplayed()
-                val settings = compose.onNodeWithTag("notification-settings").fetchSemanticsNode().boundsInWindow
-                val test = compose.onNodeWithTag("notification-test").fetchSemanticsNode().boundsInWindow
-                assertTrue("$name notification actions overlap", test.left >= settings.right || test.top >= settings.bottom)
+                compose.onNodeWithTag("notification-settings").performScrollTo().assertIsDisplayed()
+                compose.onNodeWithText("Test notification").assertDoesNotExist()
                 screenshot("notification-$name")
                 compose.runOnIdle { compose.activity.screen = "navigation" }
                 screenshot("navigation-$name")

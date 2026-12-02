@@ -9,11 +9,13 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -27,6 +29,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -92,7 +98,7 @@ internal fun SchedulePosterPreview(poster: Bitmap?, modifier: Modifier = Modifie
             .testTag("schedule-preview")
             .semantics { stateDescription = "Zoom ${(zoom * 100).roundToInt()}%" }
             .transformable(transform, canPan = { zoom > 1f }), contentAlignment = Alignment.Center) {
-            if (poster == null) CircularProgressIndicator() else Image(poster.asImageBitmap(),
+            if (poster == null) SchedulerProgressIndicator(label = "Preparing schedule preview") else Image(poster.asImageBitmap(),
                 contentDescription = "Schedule poster preview",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = zoom, scaleY = zoom, translationX = pan.x, translationY = pan.y))
@@ -104,7 +110,7 @@ internal fun SchedulePosterPreview(poster: Bitmap?, modifier: Modifier = Modifie
 internal fun NotificationStatusDetails(state: NotificationPanelState, onRetry: () -> Unit) {
     when (state) {
         NotificationPanelState.Loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            SchedulerProgressIndicator(size = 18.dp, label = "Checking notifications")
             Text("Checking notification status…", style = MaterialTheme.typography.bodySmall)
         }
         is NotificationPanelState.Failed -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -120,11 +126,104 @@ internal fun NotificationStatusDetails(state: NotificationPanelState, onRetry: (
     }
 }
 
+@Composable
+internal fun NotificationSettingsButton(enabled: Boolean, onClick: () -> Unit) {
+    OutlinedButton(enabled = enabled, onClick = onClick, modifier = Modifier.testTag("notification-settings")) {
+        Text("Notification settings")
+    }
+}
+
+@Composable
+internal fun SchedulerProgressIndicator(
+    size: Dp = 44.dp,
+    color: Color = MaterialTheme.colorScheme.primary,
+    label: String? = null
+) {
+    val contained = size >= 32.dp
+    val indicatorColor = if (contained) MaterialTheme.colorScheme.onPrimaryContainer else color
+    Box(
+        modifier = Modifier.size(size).then(
+            if (contained) Modifier.background(MaterialTheme.colorScheme.primaryContainer, CircleShape) else Modifier
+        ),
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(if (contained) size - 14.dp else size).semantics {
+                if (label != null) contentDescription = label
+            },
+            color = indicatorColor,
+            trackColor = indicatorColor.copy(alpha = .16f),
+            strokeWidth = if (contained) 3.dp else 2.dp,
+            strokeCap = StrokeCap.Round
+        )
+    }
+}
+
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun NotificationActionButtons(settingsEnabled: Boolean, testEnabled: Boolean, busy: Boolean, onSettings: () -> Unit, onTest: () -> Unit) {
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(enabled = settingsEnabled, onClick = onSettings, modifier = Modifier.testTag("notification-settings")) { Text("Notification settings") }
-        Button(enabled = testEnabled, onClick = onTest, modifier = Modifier.testTag("notification-test")) { Text(if (busy) "Sending…" else "Test notification") }
+internal fun SchedulerDialogActions(modifier: Modifier = Modifier, content: @Composable FlowRowScope.() -> Unit) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(SchedulerSpacing.small, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(SchedulerSpacing.xSmall),
+        content = content
+    )
+}
+
+@Composable
+internal fun SchedulerBrandMark(size: Dp, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.size(size),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+    ) {
+        Icon(painterResource(R.drawable.launcher_calendar_mark), contentDescription = null)
+    }
+}
+
+@Composable
+internal fun SchedulerPeriodHeader(
+    title: @Composable () -> Unit,
+    previous: @Composable () -> Unit,
+    next: @Composable () -> Unit,
+    reset: @Composable () -> Unit
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stackReset = maxWidth < 350.dp || LocalDensity.current.fontScale > 1.2f
+        Column {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                previous()
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { title() }
+                next()
+                if (!stackReset) reset()
+            }
+            if (stackReset) Box(Modifier.align(Alignment.End)) { reset() }
+        }
+    }
+}
+
+@Composable
+internal fun SchedulerPairedControls(
+    minimumWidth: Dp = 320.dp,
+    modifier: Modifier = Modifier,
+    firstWeight: Float = 1f,
+    secondWeight: Float = 1f,
+    first: @Composable (Modifier) -> Unit,
+    second: @Composable (Modifier) -> Unit
+) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        if (maxWidth < minimumWidth || LocalDensity.current.fontScale > 1.2f) {
+            Column(verticalArrangement = Arrangement.spacedBy(SchedulerSpacing.small)) {
+                first(Modifier.fillMaxWidth())
+                second(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(SchedulerSpacing.small), verticalAlignment = Alignment.CenterVertically) {
+                first(Modifier.weight(firstWeight))
+                second(Modifier.weight(secondWeight))
+            }
+        }
     }
 }
