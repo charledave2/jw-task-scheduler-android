@@ -27,7 +27,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.platform.testTag
 import androidx.core.content.res.ResourcesCompat
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.horizontalScroll
@@ -41,17 +40,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.twotone.*
 import androidx.compose.material.icons.twotone.*
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.*
 import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.core.animateFloatAsState
@@ -1206,8 +1199,6 @@ private fun HomeScreen(store: AppStore, onGo: (String) -> Unit, onOpenCalendar: 
                 LinearProgressIndicator(progress = { if (reviewed.isEmpty()) 0f else completedCount.toFloat() / reviewed.size }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(6.dp).clip(CircleShape), color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.surfaceContainerHigh)
             }
         }
-        Spacer(Modifier.height(SchedulerSpacing.medium))
-        TopPerformerCard(data?.people.orEmpty(), store)
         }
         if(store.canOpenPage("Schedule Calendar")) {
         SectionTitle("This Week", "Calendar") { onOpenCalendar(null) }
@@ -1216,118 +1207,6 @@ private fun HomeScreen(store: AppStore, onGo: (String) -> Unit, onOpenCalendar: 
         Spacer(Modifier.height(18.dp))
     }
 
-}
-
-@Composable
-private fun TopPerformerCard(people: List<Person>, store: AppStore) {
-    val options = store.workspaceConfig?.departments?.filter { it.active }?.map { it.id to it.label }.orEmpty()
-    var department by remember(options) { mutableStateOf(options.firstOrNull()?.first ?: "") }
-    var swipeDirection by remember { mutableIntStateOf(1) }
-    var loadingOverall by remember { mutableStateOf(store.allTaskReviews.value == null) }
-    val departmentIndex = options.indexOfFirst { it.first == department }.coerceAtLeast(0)
-
-    val history = store.allTaskReviews.value
-    LaunchedEffect(history == null) {
-        if (history == null) {
-            loadingOverall = true
-            try { store.loadAllTaskReviews() }
-            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-            catch (_: Exception) { /* Show the empty state if history is unavailable. */ }
-            finally { loadingOverall = false }
-        }
-    }
-    var bestByDepartment by remember { mutableStateOf<Map<String, Triple<Person, Int, Int>>?>(null) }
-    LaunchedEffect(history, people) {
-        val reviews = history
-        val result = if (reviews == null) null else withContext(Dispatchers.Default) {
-            val grouped = reviews.asSequence().filter { it.status != "excused" }.groupBy { it.department }
-            grouped.mapNotNull { (departmentId, records) ->
-                val byPerson = records.groupBy { it.performancePersonId() }
-                val best = people.mapNotNull { person ->
-                    val rows = byPerson[person.id].orEmpty()
-                    if (rows.isEmpty()) null else {
-                        val done = rows.count { it.status == "completed" }
-                        Triple(person, done, done * 100 / rows.size)
-                    }
-                }.maxWithOrNull(compareBy<Triple<Person, Int, Int>> { it.second }.thenBy { it.third })
-                best?.let { departmentId to it }
-            }.toMap()
-        }
-        bestByDepartment = result
-    }
-
-    OutlinedCard(
-        modifier = Modifier.pointerInput(options, department) {
-            var drag = 0f
-            detectHorizontalDragGestures(
-                onHorizontalDrag = { change, amount -> drag += amount; change.consume() },
-                onDragEnd = {
-                    if (kotlin.math.abs(drag) > 48f && options.isNotEmpty()) {
-                        val current = options.indexOfFirst { it.first == department }.coerceAtLeast(0)
-                        swipeDirection = if (drag < 0f) 1 else -1
-                        val next = (current + swipeDirection).coerceIn(0, options.lastIndex)
-                        department = options[next].first
-                    }
-                    drag = 0f
-                },
-                onDragCancel = { drag = 0f }
-            )
-        },
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Column(Modifier.fillMaxWidth().padding(13.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Top performer", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Text("Overall", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            AnimatedContent(
-                targetState = department,
-                transitionSpec = {
-                    if (swipeDirection > 0) {
-                        (slideInHorizontally(SchedulerMotion.spatial()) { it / 3 } + fadeIn(SchedulerMotion.enter())).togetherWith(slideOutHorizontally(SchedulerMotion.spatial()) { -it / 3 } + fadeOut(SchedulerMotion.exit()))
-                    } else {
-                        (slideInHorizontally(SchedulerMotion.spatial()) { -it / 3 } + fadeIn(SchedulerMotion.enter())).togetherWith(slideOutHorizontally(SchedulerMotion.spatial()) { it / 3 } + fadeOut(SchedulerMotion.exit()))
-                    }
-                },
-                label = "top performer department"
-            ) { activeDepartment ->
-                val label = options.firstOrNull { it.first == activeDepartment }?.second ?: "Department"
-                Column(Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { if (departmentIndex > 0) { swipeDirection = -1; department = options[departmentIndex - 1].first } }, enabled = departmentIndex > 0, modifier = Modifier.size(48.dp).semantics { contentDescription = "Previous department" }) { Icon(MaterialSymbol("chevron-left"), null, Modifier.size(20.dp)) }
-                        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        IconButton(onClick = { if (departmentIndex < options.lastIndex) { swipeDirection = 1; department = options[departmentIndex + 1].first } }, enabled = departmentIndex < options.lastIndex, modifier = Modifier.size(48.dp).semantics { contentDescription = "Next department" }) { Icon(MaterialSymbol("chevron-right"), null, Modifier.size(20.dp)) }
-                    }
-                    val top = bestByDepartment?.get(activeDepartment)
-                    if (loadingOverall || (history != null && bestByDepartment == null)) {
-                        Row(
-                            Modifier.padding(top = SchedulerSpacing.medium),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(SchedulerSpacing.small)
-                        ) {
-                            SchedulerProgressIndicator(size = 18.dp, label = "Loading review history")
-                            Text("Loading review history…", style = MaterialTheme.typography.bodySmall)
-                        }
-                    } else if (options.isEmpty() || top == null) {
-                        Text(if (options.isEmpty()) "No departments configured" else "No reviewed assignments yet", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 13.dp))
-                    } else Row(Modifier.fillMaxWidth().padding(top = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                        LaunchedEffect(top.first.id, top.first.avatarUpdatedAt) { store.loadPersonPhoto(top.first) }
-                        Box(Modifier.size(52.dp), contentAlignment = Alignment.BottomEnd) {
-                            Avatar(top.first.name, 48.dp, store.personPhotos.value[top.first.id])
-                            Box(Modifier.size(20.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) { Icon(MaterialSymbol("trophy"), null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(12.dp)) }
-                        }
-                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            Text(top.first.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                            Text("$label · ${top.second} completed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text("${top.third}%", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-    }
 }
 
 private fun timeGreeting(): String = when (LocalTime.now().hour) {

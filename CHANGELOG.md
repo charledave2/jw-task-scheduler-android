@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.79
+- Remove the Top Performer card and its review history fetch from Home. Rankings are available from Task Review.
+
 ## 1.0.78
 - Align Task Review, Top Performers, and People Directory with the shared Material 3 styles, including the personnel and substitute dialogs.
 - Speed up Calendar navigation, weekly schedule loading, performance history, and Export previews. Load directory photos and long dialog lists as needed.
