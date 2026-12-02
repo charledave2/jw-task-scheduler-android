@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.80
+- Show All assigned for filled meetings and No assignments for meetings without slots in Manage Schedule.
+
 ## 1.0.79
 - Remove the Top Performer card and its review history fetch from Home. Rankings are available from Task Review.
 

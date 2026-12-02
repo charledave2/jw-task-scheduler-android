@@ -1585,7 +1585,17 @@ private fun WeeklyMeetingCard(meeting: Meeting, expanded: Boolean, openOnly: Boo
     val visibleSlots = if (openOnly) meeting.slots.filter { !it.isAssigned() } else meeting.slots
     OutlinedCard(shape = MaterialTheme.shapes.medium) {
         val openCount = meeting.slots.count { !it.isAssigned() }
-        MeetingSummaryRow(meeting, highlighted = expanded, onClick = onToggle, supportingText = "${prettyTime(meeting.time)} · $openCount open") {
+        val assignmentStatus = when {
+            meeting.slots.isEmpty() -> "No assignments"
+            openCount == 0 -> "All assigned"
+            else -> "$openCount open"
+        }
+        MeetingSummaryRow(
+            meeting,
+            highlighted = expanded,
+            onClick = onToggle,
+            supportingText = "${prettyTime(meeting.time)} · $assignmentStatus"
+        ) {
             Icon(MaterialSymbol(if (expanded) "chevron-up" else "chevron-down"), if (expanded) "Collapse meeting" else "Expand meeting")
         }
         if (expanded && visibleSlots.isEmpty()) {
