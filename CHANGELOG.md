@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.82
+- Add Terracotta and Graphite palettes for light and dark themes.
+
 ## 1.0.81
 - Open Profile in a compact dialog that adapts to longer names and larger text. Edit the photo and display name together.
 - Use the first name in the Home greeting and show the last successful sync in Workspace settings.

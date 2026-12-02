@@ -82,7 +82,9 @@ internal val SchedulerPaletteOptions = listOf(
     SchedulerPaletteOption("forest", "Forest", Color(0xFF2E6A45)),
     SchedulerPaletteOption("ocean", "Ocean", Color(0xFF315F8C)),
     SchedulerPaletteOption("teal", "Teal", Color(0xFF006B5F)),
-    SchedulerPaletteOption("amber", "Amber", Color(0xFF6D5300))
+    SchedulerPaletteOption("amber", "Amber", Color(0xFF6D5300)),
+    SchedulerPaletteOption("terracotta", "Terracotta", Color(0xFFA44731)),
+    SchedulerPaletteOption("graphite", "Graphite", Color(0xFF41464D))
 )
 
 private data class PaletteAccents(
@@ -105,6 +107,24 @@ private fun paletteAccents(id: String, dark: Boolean) = when (id) {
         else PaletteAccents(Color(0xFF006B5F), Color.White, Color(0xFF9CF2DF), Color(0xFF00201B), Color(0xFF4B635C), Color.White, Color(0xFFD0E8DF), Color(0xFF0A211B), Color(0xFF456364), Color.White, Color(0xFFCAE7E6), Color(0xFF062020))
     "amber" -> if (dark) PaletteAccents(Color(0xFFE8C66D), Color(0xFF352900), Color(0xFF564310), Color(0xFFF8E6A9), Color(0xFFD1C49E), Color(0xFF352F1F), Color(0xFF4D442E), Color(0xFFEDE1C2), Color(0xFFE0C2A5), Color(0xFF3E2D1C), Color(0xFF58432E), Color(0xFFF9DEBF))
         else PaletteAccents(Color(0xFF6D5300), Color.White, Color(0xFFF2E5B7), Color(0xFF241A00), Color(0xFF625B43), Color.White, Color(0xFFEDE1C2), Color(0xFF1F1B0D), Color(0xFF76573A), Color.White, Color(0xFFF9DEBF), Color(0xFF2B1708))
+    "terracotta" -> if (dark) PaletteAccents(
+        Color(0xFFFFB4A0), Color(0xFF5E1A0A), Color(0xFF783321), Color(0xFFFFDBD1),
+        Color(0xFFE6C0AC), Color(0xFF422B20), Color(0xFF5A4133), Color(0xFFF2DED0),
+        Color(0xFFE6C083), Color(0xFF402D08), Color(0xFF58421C), Color(0xFFFFE1AE)
+    ) else PaletteAccents(
+        Color(0xFFA44731), Color.White, Color(0xFFF2DED0), Color(0xFF38140D),
+        Color(0xFF765648), Color.White, Color(0xFFF3E3D7), Color(0xFF2D1C13),
+        Color(0xFF705425), Color.White, Color(0xFFFFE1AE), Color(0xFF281900)
+    )
+    "graphite" -> if (dark) PaletteAccents(
+        Color(0xFFC3CAD3), Color(0xFF252B33), Color(0xFF3C444E), Color(0xFFE1E7EE),
+        Color(0xFFC2C9D0), Color(0xFF292F35), Color(0xFF3F464E), Color(0xFFE5E8EC),
+        Color(0xFFB9CCD0), Color(0xFF223236), Color(0xFF37484D), Color(0xFFD5E8EB)
+    ) else PaletteAccents(
+        Color(0xFF41464D), Color.White, Color(0xFFE5E8EC), Color(0xFF1B2027),
+        Color(0xFF535D68), Color.White, Color(0xFFDFE4EA), Color(0xFF1A232C),
+        Color(0xFF4C6267), Color.White, Color(0xFFD5E8EB), Color(0xFF14252A)
+    )
     else -> if (dark) PaletteAccents(
             Color(0xFF96D5A9), Color(0xFF00391C), Color(0xFF12512E), Color(0xFFB1F1C5),
             Color(0xFFB7CBBD), Color(0xFF243529), Color(0xFF3A4B3F), Color(0xFFD3E8D8),
@@ -149,7 +169,7 @@ internal fun schedulerColorScheme(dark: Boolean, palette: String): ColorScheme {
         surfaceVariant = Color(0xFFEAF0E8), onSurfaceVariant = Color(0xFF414941), surfaceTint = accent.primary,
         inverseSurface = Color(0xFF2D322D), inverseOnSurface = Color(0xFFEEF2EB), inversePrimary = inverse.primary
     )
-    if (palette != "ocean" && palette != "teal" && palette != "amber") return colors
+    if (palette == "forest" || SchedulerPaletteOptions.none { it.id == palette }) return colors
 
     // Keep neutral surfaces quiet while reflecting the selected palette in both modes.
     fun tinted(neutral: Color): Color = lerp(neutral, accent.primary, .07f)
