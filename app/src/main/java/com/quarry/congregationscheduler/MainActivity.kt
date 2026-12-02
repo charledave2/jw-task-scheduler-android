@@ -51,7 +51,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
@@ -65,7 +64,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import kotlin.math.roundToInt
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -157,6 +158,7 @@ class AppStore(context: android.content.Context) {
     val restoringSession = mutableStateOf(false)
     val error = mutableStateOf<String?>(null)
     val online = mutableStateOf(false)
+    val workspaceSyncFailed = mutableStateOf(false)
     val lastSyncedAt = mutableStateOf(preferences.getString("last_successful_sync", null))
     val page = mutableStateOf("Home")
     val month = mutableStateOf(YearMonth.now())
@@ -195,6 +197,7 @@ class AppStore(context: android.content.Context) {
         invalidateSchedules()
         accountRevision++
         accountsLoading.value = false
+        workspaceSyncFailed.value = false
         allTaskReviews.value = null
         pendingPhotoVersions.clear()
         personPhotoVersions.clear()
@@ -344,6 +347,7 @@ class AppStore(context: android.content.Context) {
                 if (requestedMode == "local") localConfig.value = config
                 else cloudConfig.value = config
                 if (requestedMode != "local" && cached == null) {
+                    workspaceSyncFailed.value = false
                     val syncedAt = java.time.Instant.now().toString()
                     lastSyncedAt.value = syncedAt
                     preferences.edit().putString("last_successful_sync", syncedAt).apply()
@@ -362,7 +366,13 @@ class AppStore(context: android.content.Context) {
                 }
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-        catch (e: Exception) { if (isCurrent()) error.value = e.message ?: "Could not load the schedule."; throw e }
+        catch (e: Exception) {
+            if (isCurrent()) {
+                if (requestedMode == "shared") workspaceSyncFailed.value = true
+                error.value = e.message ?: "Could not load the schedule."
+            }
+            throw e
+        }
         finally { if (scheduleLoads.accepts(ticket)) loading.value = false }
     }
     fun setNetworkAvailable(value: Boolean) { online.value = value }
@@ -543,10 +553,16 @@ class AppStore(context: android.content.Context) {
         load()
     }
     suspend fun saveProfile(name: String) { if (localMode) { preferences.edit().putString("local_display_name", name).apply(); user.value = user.value?.copy(displayName = name) } else { val updated = api.saveProfile(name); user.value = user.value?.copy(displayName = updated.displayName) } }
-    suspend fun saveAvatar(uri: Uri) {
-        val bytes = withContext(Dispatchers.IO) { encodeAvatar(uri) }
-        if (localMode) { localIo { savePhoto("local-admin", bytes) }; refreshAvatar() } else api.uploadAvatar(bytes)
-        refreshAvatar()
+    internal suspend fun prepareProfilePhoto(uri: Uri): ProfilePhotoDraft = withContext(Dispatchers.IO) {
+        val bytes = encodeAvatar(uri)
+        val bitmap = checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)) { "Could not preview that photo." }
+        ProfilePhotoDraft(bytes, bitmap.asImageBitmap())
+    }
+
+    internal suspend fun saveAvatar(photo: ProfilePhotoDraft) {
+        val revision = accountRevision
+        if (localMode) localIo { savePhoto("local-admin", photo.bytes) } else api.uploadAvatar(photo.bytes)
+        if (revision == accountRevision) avatar.value = photo.preview
     }
     suspend fun removeAvatar() { if (localMode) localIo { removePhoto("local-admin") } else api.deleteAvatar(); avatar.value = null }
     private suspend fun refreshAvatar() {
@@ -656,9 +672,6 @@ fun SchedulerApp(appLock: AppLockController) {
     }
 
     var moreOpen by remember { mutableStateOf(false) }
-    val profilePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if(uri!=null) scope.launch { try { store.saveAvatar(uri);snackbar.showSnackbar("Profile photo updated.") } catch(e:Exception){snackbar.showSnackbar(e.message ?: "Could not upload photo.")} }
-    }
     var calendarLoad by remember { mutableStateOf<Job?>(null) }
     fun loadCalendarMonth(month: YearMonth) {
         if (store.month.value == month && calendarLoad?.isActive == true) return
@@ -796,7 +809,9 @@ fun SchedulerApp(appLock: AppLockController) {
                     snackbarHost = { SnackbarHost(snackbar) }
                 ) { padding ->
                     Column(Modifier.fillMaxSize().padding(padding)) {
-                      if (!store.localMode && !store.online.value) OfflineStatusBanner(store.lastSyncedAt.value)
+                      if (!store.localMode && !store.online.value) {
+                          OfflineStatusBanner(store.data.value != null && store.dataMonth.value == store.month.value)
+                      }
                       Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                         AnimatedContent(
                             targetState = page,
@@ -865,17 +880,19 @@ fun SchedulerApp(appLock: AppLockController) {
                 }
             }
         }
-        if (profileDialog && signedIn != null && !appLock.locked) {
-            ProfileSheet(
+        if (profileDialog && signedIn != null) {
+            ProfileDialog(
                 user = signedIn,
                 photo = store.avatar.value,
+                visible = !appLock.locked,
                 onDismiss = { profileDialog = false },
-                onSave = store::saveProfile,
+                onSaveName = store::saveProfile,
+                onPreparePhoto = store::prepareProfilePhoto,
+                onSavePhoto = store::saveAvatar,
                 onSignOut = {
                     profileDialog = false
                     scope.launch { store.page.value = "Home"; store.signOut() }
-                },
-                onRequestPhoto = { profilePhotoPicker.launch("image/*") }
+                }
             )
         }
         if (!showSplash && !appLock.locked) {
@@ -1157,9 +1174,29 @@ private fun HomeScreen(store: AppStore, onGo: (String) -> Unit, onOpenCalendar: 
         }
     } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = SchedulerSpacing.large, vertical = SchedulerSpacing.medium)) {
         Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE · MMMM d")).uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 1.2.sp)
-        Text("$greeting, ${store.user.value?.displayName ?: ""}", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 4.dp))
-        SyncStatusRow(store)
-        Spacer(Modifier.height(18.dp))
+        val firstName = store.user.value?.displayName.orEmpty().trim().takeWhile { !it.isWhitespace() }
+        Text(
+            if (firstName.isEmpty()) greeting else "$greeting, $firstName",
+            style = MaterialTheme.typography.headlineLarge,
+            modifier = Modifier.padding(top = SchedulerSpacing.xSmall)
+        )
+        if (!store.localMode && store.online.value && store.workspaceSyncFailed.value && !store.loading.value) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(top = SchedulerSpacing.medium),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer
+            ) {
+                Column(Modifier.padding(horizontal = SchedulerSpacing.large, vertical = SchedulerSpacing.small)) {
+                    Text("Couldn’t sync", style = MaterialTheme.typography.titleSmall)
+                    TextButton(
+                        onClick = { scope.launch { runCatching { store.load() } } },
+                        modifier = Modifier.align(Alignment.End)
+                    ) { Text("Try again") }
+                }
+            }
+        }
+        Spacer(Modifier.height(SchedulerSpacing.large))
         if (store.canOpenPage("Schedule Calendar")) { if (next != null) Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = MaterialTheme.shapes.medium, onClick = { onOpenCalendar(null) }, modifier = Modifier.fillMaxWidth()) {
             Column(
                 Modifier.padding(SchedulerSpacing.xLarge),
@@ -2715,7 +2752,7 @@ private fun SettingsScreen(store: AppStore, scope: kotlinx.coroutines.CoroutineS
     }
     val workspaceSummary = "$workspaceName · $workspaceMode"
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(SchedulerSpacing.large)) {
-        if (canManageWorkspace || (!store.localMode && !store.online.value)) {
+        if (canManageWorkspace || !store.localMode) {
             SettingSection("Workspace", workspaceSummary, "building-2", expanded == "workspace", {
                 expanded = if (expanded == "workspace") null else "workspace"
             }) {
@@ -2750,9 +2787,10 @@ private fun SettingsScreen(store: AppStore, scope: kotlinx.coroutines.CoroutineS
                         )
                     }
                 }
-                if (!store.localMode && !store.online.value) {
+                if (!store.localMode) {
+                    val lastSync = syncTimeLabel(store.lastSyncedAt.value)
                     Text(
-                        "Offline · Last sync: ${syncTimeLabel(store.lastSyncedAt.value) ?: "Not recorded"}",
+                        if (lastSync == null) "No successful sync yet" else "Last synced $lastSync",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -3400,105 +3438,168 @@ private fun SettingSection(title: String, subtitle: String, icon: String, open: 
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+internal data class ProfilePhotoDraft(val bytes: ByteArray, val preview: ImageBitmap)
+
 @Composable
-private fun ProfileSheet(
+internal fun ProfileDialog(
     user: UserInfo,
     photo: ImageBitmap?,
+    visible: Boolean = true,
     onDismiss: () -> Unit,
-    onSave: suspend (String) -> Unit,
-    onSignOut: () -> Unit,
-    onRequestPhoto: () -> Unit
+    onSaveName: suspend (String) -> Unit,
+    onPreparePhoto: suspend (Uri) -> ProfilePhotoDraft,
+    onSavePhoto: suspend (ProfilePhotoDraft) -> Unit,
+    onSignOut: () -> Unit
 ) {
-    var name by remember(user.id, user.displayName) { mutableStateOf(user.displayName) }
-    var editingName by remember(user.id) { mutableStateOf(false) }
+    var editing by remember(user.id) { mutableStateOf(false) }
+    var name by remember(user.id) { mutableStateOf(user.displayName) }
+    var photoDraft by remember(user.id) { mutableStateOf<ProfilePhotoDraft?>(null) }
+    var preparingPhoto by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    var nameError by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val busy = preparingPhoto || saving
     val scope = rememberCoroutineScope()
-    val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
-    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    LaunchedEffect(editingName) {
-        if (editingName) {
-            focusRequester.requestFocus()
-            keyboard?.show()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null || !editing || busy) return@rememberLauncherForActivityResult
+        preparingPhoto = true
+        error = null
+        scope.launch {
+            try {
+                photoDraft = onPreparePhoto(uri)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.message ?: "Could not open that photo."
+            } finally {
+                preparingPhoto = false
+            }
         }
     }
-    val sheet = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { !saving || it != SheetValue.Hidden }
-    )
-    ModalBottomSheet(
-        onDismissRequest = { if (!saving) onDismiss() },
-        sheetState = sheet,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    if (!visible) return
+
+    fun finishEditing() {
+        editing = false
+        photoDraft = null
+        nameError = false
+        error = null
+    }
+    SchedulerDialog(
+        onDismissRequest = {
+            if (!busy) {
+                if (editing) finishEditing() else onDismiss()
+            }
+        },
+        maxWidth = 360.dp
     ) {
-        Column(
-            Modifier.fillMaxWidth().imePadding()
-                .padding(horizontal = SchedulerSpacing.xLarge).padding(bottom = SchedulerSpacing.large),
-            verticalArrangement = Arrangement.spacedBy(SchedulerSpacing.medium)
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
         ) {
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(SchedulerSpacing.medium)) {
-                Text("Profile", style = MaterialTheme.typography.headlineSmall)
-                ListItem(
-                    headlineContent = { Text(user.displayName, style = MaterialTheme.typography.titleMedium) },
-                    supportingContent = { Text(roleLabel(user.role)) },
-                    leadingContent = { Avatar(user.displayName, 56.dp, photo) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                )
-                FilledTonalButton(enabled = !saving, onClick = onRequestPhoto) {
-                    Text(if (photo == null) "Add photo" else "Change photo")
-                }
-                if (editingName) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(SchedulerSpacing.xLarge),
+                verticalArrangement = Arrangement.spacedBy(SchedulerSpacing.small)
+            ) {
+                Text(if (editing) "Edit profile" else "Profile", style = MaterialTheme.typography.headlineSmall)
+                if (editing) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(SchedulerSpacing.medium)
+                    ) {
+                        val displayedPhoto = photoDraft?.preview ?: photo
+                        Avatar(user.displayName, SchedulerSpacing.controlHeight, displayedPhoto)
+                        TextButton(enabled = !busy, onClick = { picker.launch("image/*") }) {
+                            Text(if (displayedPhoto == null) "Add photo" else "Change photo")
+                        }
+                    }
+                    if (preparingPhoto) LinearProgressIndicator(Modifier.fillMaxWidth())
                     OutlinedTextField(
-                        value = name, onValueChange = { name = it; error = null },
-                        label = { Text("Display name") }, singleLine = true, enabled = !saving,
-                        isError = error != null,
-                        supportingText = error?.let { message -> { Text(message) } },
-                        modifier = Modifier.fillMaxWidth().focusRequester(focusRequester)
+                        value = name,
+                        onValueChange = { name = it; nameError = false; error = null },
+                        label = { Text("Display name") },
+                        singleLine = true,
+                        enabled = !busy,
+                        isError = nameError,
+                        supportingText = if (nameError) ({ Text("Display name must contain 2–60 characters.") }) else null,
+                        modifier = Modifier.fillMaxWidth()
                     )
+                    error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                    SchedulerDialogActions {
+                        TextButton(enabled = !busy, onClick = ::finishEditing) { Text("Cancel") }
+                        Button(
+                            enabled = !busy && (photoDraft != null || name.trim() != user.displayName),
+                            onClick = {
+                                val trimmed = name.trim()
+                                if (trimmed != user.displayName && trimmed.length !in 2..60) {
+                                    nameError = true
+                                } else {
+                                    saving = true
+                                    error = null
+                                    scope.launch {
+                                        try {
+                                            photoDraft?.let {
+                                                onSavePhoto(it)
+                                                photoDraft = null
+                                            }
+                                            if (trimmed != user.displayName) onSaveName(trimmed)
+                                            finishEditing()
+                                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                            throw cancelled
+                                        } catch (failure: Exception) {
+                                            error = failure.message ?: if (photoDraft == null) "Could not update the display name." else "Could not save the profile photo."
+                                        } finally {
+                                            saving = false
+                                        }
+                                    }
+                                }
+                            }
+                        ) {
+                            if (saving) SchedulerProgressIndicator(size = SchedulerSpacing.iconSize, label = "Saving profile")
+                            else Text("Save changes")
+                        }
+                    }
                 } else {
-                    TextButton(onClick = { editingName = true }) { Text("Edit display name") }
+                    ProfileIdentityRow(user, photo) {
+                        name = user.displayName
+                        editing = true
+                    }
                     HorizontalDivider()
                     TextButton(
                         onClick = onSignOut,
+                        contentPadding = PaddingValues(horizontal = SchedulerSpacing.xSmall),
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                     ) { Text("Sign out") }
                 }
             }
-            if (editingName) {
-                SchedulerDialogActions {
-                    TextButton(enabled = !saving, onClick = {
-                        editingName = false
-                        name = user.displayName
-                        error = null
-                        keyboard?.hide()
-                    }) { Text("Cancel") }
-                    Button(enabled = !saving && name.trim() != user.displayName, onClick = {
-                        val trimmed = name.trim()
-                        if (trimmed.length !in 2..60) {
-                            error = "Display name must contain 2–60 characters."
-                        } else {
-                            saving = true
-                            scope.launch {
-                                try {
-                                    onSave(trimmed)
-                                    editingName = false
-                                    keyboard?.hide()
-                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                                    throw cancelled
-                                } catch (failure: Exception) {
-                                    error = failure.message ?: "Could not update profile."
-                                } finally {
-                                    saving = false
-                                }
-                            }
-                        }
-                    }) {
-                        if (saving) SchedulerProgressIndicator(size = 18.dp, label = "Saving display name")
-                        else Text("Save")
-                    }
+        }
+    }
+}
+
+@Composable
+private fun ProfileIdentityRow(user: UserInfo, photo: ImageBitmap?, onEdit: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val avatarSize = SchedulerSpacing.controlHeight
+        val nameStyle = MaterialTheme.typography.titleMedium
+        val roleStyle = MaterialTheme.typography.bodyMedium
+        val role = roleLabel(user.role)
+        val density = LocalDensity.current
+        val measurer = rememberTextMeasurer()
+        val stackEdit = density.fontScale > 1.2f || with(density) {
+            val available = (maxWidth - avatarSize - 64.dp - SchedulerSpacing.small * 2).roundToPx()
+            val nameWidth = measurer.measure(AnnotatedString(user.displayName), nameStyle, maxLines = 1, softWrap = false).size.width
+            val roleWidth = measurer.measure(AnnotatedString(role), roleStyle, maxLines = 1, softWrap = false).size.width
+            maxOf(nameWidth, roleWidth) > available
+        }
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SchedulerSpacing.small)) {
+                Avatar(user.displayName, avatarSize, photo)
+                Column(Modifier.weight(1f)) {
+                    Text(user.displayName, style = nameStyle)
+                    Text(role, style = roleStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                if (!stackEdit) TextButton(onClick = onEdit) { Text("Edit") }
             }
+            if (stackEdit) TextButton(onClick = onEdit, modifier = Modifier.align(Alignment.End)) { Text("Edit") }
         }
     }
 }
@@ -3830,38 +3931,18 @@ private fun syncTimeLabel(value: String?): String? = value?.let { raw ->
 }
 
 @Composable
-private fun SyncStatusRow(store: AppStore) {
-    val subtitle = when {
-        store.localMode -> "Changes are saved on this device"
-        store.loading.value -> "Syncing your congregation workspace"
-        !store.online.value -> if (store.data.value != null) "Offline · showing the last loaded schedule" else "Offline · connect to load the schedule"
-        store.error.value != null -> "Sync needs attention · last updated ${syncTimeLabel(store.lastSyncedAt.value) ?: "not yet"}"
-        syncTimeLabel(store.lastSyncedAt.value) != null -> "Last synced ${syncTimeLabel(store.lastSyncedAt.value)}"
-        else -> "Connected · ready to sync"
-    }
-    val icon = when {
-        store.localMode -> "database"
-        store.loading.value -> "sync"
-        !store.online.value || store.error.value != null -> "cloud-off"
-        else -> "cloud-done"
-    }
-    val tint = if (!store.localMode && (!store.online.value || store.error.value != null)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    Row(Modifier.padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (store.loading.value && !store.localMode) SchedulerProgressIndicator(size = 13.dp, color = tint)
-        else Icon(MaterialSymbol(icon), null, Modifier.size(15.dp), tint = tint)
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun OfflineStatusBanner(lastSyncedAt: String?) {
+private fun OfflineStatusBanner(hasSchedule: Boolean) {
     Surface(color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            Icon(MaterialSymbol("cloud-off"), null, Modifier.size(18.dp))
-            Column {
-                Text("Offline · changes cannot sync right now", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                Text(if (lastSyncedAt == null) "Connect to load the latest workspace." else "Last successful sync: ${syncTimeLabel(lastSyncedAt) ?: "unknown"}", style = MaterialTheme.typography.bodySmall)
-            }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = SchedulerSpacing.large, vertical = SchedulerSpacing.small),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SchedulerSpacing.small)
+        ) {
+            Icon(MaterialSymbol("cloud-off"), null, Modifier.size(SchedulerSpacing.iconSize))
+            Text(
+                if (hasSchedule) "Offline · Showing the last loaded schedule" else "Offline · Connect to load the schedule",
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }

@@ -24,6 +24,7 @@ class UiReviewActivity : ComponentActivity() {
     var moreOpen by mutableStateOf(false)
     var reviewFontScale by mutableFloatStateOf(1f)
     var reviewDark by mutableStateOf(false)
+    var profileName by mutableStateOf("Christopher Alexander Sample")
     internal var panel by mutableStateOf<NotificationPanelState>(NotificationPanelState.Loading)
     private val poster by lazy {
         Bitmap.createBitmap(600, 1200, Bitmap.Config.ARGB_8888).apply {
@@ -50,6 +51,15 @@ class UiReviewActivity : ComponentActivity() {
                                 LocalWorkspaceConfig(4, emptyList(), emptyList()),
                                 Person("ui-review", "Sample Brother", 2, "active", false, true, true, true, true), null, emptyList(), YearMonth.now(),
                                 onDismiss = { screen = "navigation" }, onSave = {}, onDelete = {}, onPhotoSelected = { _, _ -> }, onRemovePhoto = {})
+                            "profile" -> ProfileDialog(
+                                user = UserInfo("profile-fixture", "sample", profileName, "admin", ""),
+                                photo = null,
+                                onDismiss = { screen = "navigation" },
+                                onSaveName = { profileName = it },
+                                onPreparePhoto = { error("No photo selected in this fixture") },
+                                onSavePhoto = {},
+                                onSignOut = { screen = "navigation" }
+                            )
                             "preview" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) { SchedulePosterPreview(poster) }
                             "status" -> Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { NotificationStatusDetails(panel) { panel = NotificationPanelState.Loading }; NotificationSettingsButton(enabled = true) {} }
                             else -> Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {

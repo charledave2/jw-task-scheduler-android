@@ -45,6 +45,7 @@ internal val SchedulerImeVisibleKey = SemanticsPropertyKey<Boolean>("SchedulerIm
 internal fun SchedulerDialog(
     onDismissRequest: () -> Unit,
     properties: DialogProperties = DialogProperties(),
+    maxWidth: Dp = 480.dp,
     content: @Composable () -> Unit
 ) {
     Dialog(onDismissRequest, properties = DialogProperties(
@@ -62,7 +63,7 @@ internal fun SchedulerDialog(
                 detectTapGestures { if (properties.dismissOnClickOutside) onDismissRequest() }
             })
             val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-            Box(Modifier.widthIn(max = 480.dp).fillMaxWidth().heightIn(max = maxHeight)
+            Box(Modifier.widthIn(max = maxWidth).fillMaxWidth().heightIn(max = maxHeight)
                 .testTag("scheduler-dialog").semantics { this[SchedulerImeVisibleKey] = imeVisible }.pointerInput(Unit) { detectTapGestures { } }) {
                 content()
             }

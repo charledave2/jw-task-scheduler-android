@@ -90,6 +90,28 @@ class UiConsistencyTest {
         compose.onNodeWithText("Choose a group").assertDoesNotExist()
         compose.onNodeWithText("Group 3").assertIsDisplayed()
     }
+    @Test fun profileDialogKeepsTheFullNameAndEditAccessibleAtLargeText() {
+        val fullName = "Christopher Alexander Sample"
+        compose.runOnIdle {
+            compose.activity.profileName = fullName
+            compose.activity.reviewFontScale = 2f
+            compose.activity.screen = "profile"
+        }
+
+        val dialog = compose.onNodeWithTag("scheduler-dialog").fetchSemanticsNode().boundsInWindow
+        val density = compose.activity.resources.displayMetrics.density
+        assertTrue(dialog.width / density <= 361f)
+        val name = compose.onNodeWithText(fullName).assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+        val edit = compose.onNodeWithText("Edit").assertIsDisplayed()
+        assertTrue(edit.fetchSemanticsNode().boundsInWindow.top >= name.bottom)
+        edit.performClick()
+        compose.onNodeWithText("Add photo").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("Chris Sample")
+        compose.onNodeWithText("Save changes").performScrollTo().performClick()
+        compose.onNodeWithText("Chris Sample").assertIsDisplayed()
+        compose.onNodeWithText("Sign out").assertIsDisplayed()
+    }
+
     @Test fun personDialogFitsPortraitLandscapeTabletAndLargeFontWithKeyboard() {
         try {
             device.executeShellCommand("settings put secure show_ime_with_hard_keyboard 1")
