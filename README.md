@@ -1,24 +1,41 @@
-# JW Task Scheduler for Android
+# JW Task Scheduler (React Web App)
 
-Native Android app for congregation meeting assignments and task reviews. This repository contains the Android app only; the existing Cloudflare/backend repository remains separate.
+A React, Vite, TypeScript, and Tailwind CSS rewrite of the [JW Task Scheduler Android app](https://github.com/charledave2/jw-task-scheduler-android), preserving its core scheduling workflows, workspace modes, Material 3 Expressive aesthetic, and Google Sans typography.
 
-## Workspace modes
+## Features
 
-- **Local workspace:** keeps people, schedules, reviews, and profile photos on this device. Manual JSON backup and restore are available in Settings → Data & Backup.
-- **Shared workspace:** optional sign-in to the configured online service for multiple-device access.
+- **Local Workspace** (`localStorage`): Offline-first scheduling stored in the browser under `jw-task-scheduler.local-workspace.v1`, with configurable groups, departments, roles, and meeting rules, manual/auto schedule generation, person profiles with cropped WebP avatars, task reviews, and `.bcdv` JSON backup export/restore.
+- **Shared Workspace**: Connects to `https://congregation-scheduler-pro.pages.dev/` with serialized refresh-token session handling stored in `localStorage` (`jw-task-scheduler.session.v1`), schedule editing, role-based access, task reviews, and account management (role changes, page access, enable/disable, delete).
+- **Views**: Home dashboard, Schedule Calendar, Manage Schedule (with assignment picker modal), People Directory & Editor, Task Review, Top Performers, Reports, Export Studio (1080px parchment PNG poster generator), and Settings & Accounts.
+- **Theming**: Light, dark, and system appearance modes across 6 palettes (`forest`, `ocean`, `teal`, `amber`, `terracotta`, `graphite`), adjustable font scale, and bundled Google Sans fonts.
 
-The local workspace is device-only; switching to shared mode does not upload or merge local data.
+## Development
 
-## Build
-
-Requires JDK 21, Android SDK Platform 35, Build Tools 35.0.0, and Gradle 8.10.2.
-
-```sh
-gradle :app:assembleDebug
+```bash
+npm install
+npm run dev
 ```
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+The dev server binds to `0.0.0.0:3000`.
 
-## Release
+## Build & Check
 
-Bump `versionName` and `versionCode` in `app/build.gradle.kts` and push to `main`. GitHub Actions builds the APK and publishes it with a source archive and release notes.
+```bash
+npm run build
+npm run lint
+```
+
+## Omitted Android-Only Features
+
+- Biometric app lock (`androidx.biometric`)
+- Firebase Cloud Messaging push notifications
+- Android home-screen widgets
+- Android SAF automatic backup folder (`OpenDocumentTree`) — replaced by manual `.bcdv` export/restore
+- GitHub APK self-updater
+- Remote avatar upload/delete UI in shared mode (local mode avatars work via `localStorage`)
+- Shared-mode account creation and password-reset dialogs
+
+## Notes
+
+- Shared workspace connectivity depends on CORS headers from `https://congregation-scheduler-pro.pages.dev/`.
+- Local workspace data and avatars are stored exclusively in browser `localStorage`; clearing site data will remove them unless exported as a `.bcdv` backup.

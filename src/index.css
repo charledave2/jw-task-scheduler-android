@@ -1,0 +1,121 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: "Google Sans";
+  src: url("/fonts/google_sans_regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Google Sans";
+  src: url("/fonts/google_sans_medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Google Sans";
+  src: url("/fonts/google_sans_semibold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Google Sans";
+  src: url("/fonts/google_sans_bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --md-primary: #2e6a45;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #b0f1c2;
+  --md-on-primary-container: #00210f;
+  --md-secondary: #516356;
+  --md-on-secondary: #ffffff;
+  --md-secondary-container: #d3e8d8;
+  --md-on-secondary-container: #102016;
+  --md-tertiary: #206480;
+  --md-on-tertiary: #ffffff;
+  --md-tertiary-container: #c2e8ff;
+  --md-on-tertiary-container: #001e2c;
+  --md-background: #f0f5ee;
+  --md-on-background: #181d18;
+  --md-surface: #f6fbf4;
+  --md-on-surface: #181d18;
+  --md-surface-dim: #d6dbd4;
+  --md-surface-bright: #f6fbf4;
+  --md-surface-container-lowest: #ffffff;
+  --md-surface-container-low: #f0f5ee;
+  --md-surface-container: #eaf0e8;
+  --md-surface-container-high: #e4eae2;
+  --md-surface-container-highest: #dee4dc;
+  --md-on-surface-variant: #414941;
+  --md-outline: #707972;
+  --md-outline-variant: #bfc9c0;
+  --md-error: #ba1a1a;
+  --md-on-error: #ffffff;
+  --md-error-container: #ffdad6;
+  --md-on-error-container: #410002;
+  --app-font-scale: 1;
+}
+
+html {
+  font-family: "Google Sans", system-ui, -apple-system, sans-serif;
+  font-size: calc(16px * var(--app-font-scale));
+  background-color: var(--md-background);
+  color: var(--md-on-background);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--md-background);
+  color: var(--md-on-background);
+  transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.985) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-page-enter {
+  animation: pageEnter 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
