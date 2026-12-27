@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { LogOut, Camera, Trash2 } from 'lucide-react';
 import { UserInfo } from '../types';
 import { roleLabel } from '../utils';
-import { Avatar, ModalDialog, ProgressIndicator } from './Ui';
+import { Avatar, Button, ModalDialog, ProgressIndicator } from './Ui';
 import { encodeAvatarDataUrl } from '../posterRenderer';
 
 export const ProfileDialog: React.FC<{
@@ -80,7 +80,7 @@ export const ProfileDialog: React.FC<{
                 onClick={() => fileRef.current?.click()}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--md-primary)] hover:underline disabled:opacity-50"
               >
-                <Camera className="w-3.5 h-3.5" />
+                <Camera className="w-3.5 h-3.5" strokeWidth={1.75} />
                 {photo ? 'Change photo' : 'Add photo'}
               </button>
               {photo && (
@@ -97,7 +97,7 @@ export const ProfileDialog: React.FC<{
                   }}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--md-error)] hover:underline disabled:opacity-50"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                   Remove
                 </button>
               )}
@@ -127,34 +127,19 @@ export const ProfileDialog: React.FC<{
         <hr className="border-[var(--md-outline-variant)]" />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            disabled={saving}
-            onClick={onSignOut}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-full text-sm font-medium text-[var(--md-error)] hover:bg-[var(--md-error-container)]/40 transition-colors"
-          >
-            <LogOut className="w-4 h-4" />
+          <Button variant="danger" size="sm" disabled={saving} onClick={onSignOut}>
+            <LogOut className="w-4 h-4" strokeWidth={1.75} />
             Sign out
-          </button>
+          </Button>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={saving}
-              onClick={onClose}
-              className="px-4 py-2 rounded-full text-sm font-medium text-[var(--md-primary)] hover:bg-[var(--md-secondary-container)]/50 transition-colors"
-            >
+            <Button variant="ghost" size="sm" disabled={saving} onClick={onClose}>
               Cancel
-            </button>
-            <button
-              type="button"
-              disabled={saving || !name.trim()}
-              onClick={handleSave}
-              className="px-5 py-2 rounded-full text-sm font-semibold bg-[var(--md-primary)] text-[var(--md-on-primary)] hover:brightness-95 transition-all disabled:opacity-45 inline-flex items-center gap-2"
-            >
+            </Button>
+            <Button size="sm" disabled={saving || !name.trim()} onClick={handleSave}>
               {saving && <ProgressIndicator size={16} />}
               Save
-            </button>
+            </Button>
           </div>
         </div>
       </div>

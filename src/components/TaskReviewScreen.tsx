@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, ChevronUp } from 'lucide-react';
-import { Meeting, Person, ScheduleData, Slot, TaskReview } from '../types';
+import { BarChart3, CheckCircle2, ChevronDown, ChevronRight, ChevronUp, ClipboardCheck, Search, Trophy } from 'lucide-react';
+import { LocalWorkspaceConfig, Meeting, Person, ScheduleData, Slot, TaskReview, UserInfo } from '../types';
 import {
   addDays,
   formatDateRangeShort,
@@ -15,15 +15,39 @@ import {
   substitutePersonName,
   todayIso,
 } from '../utils';
-import { Avatar, LoadingStatePanel, ModalDialog, PeriodHeader, RadioRow, StatePanel } from './Ui';
+import {
+  Avatar,
+  Button,
+  LoadingStatePanel,
+  ModalDialog,
+  PageIntro,
+  PeriodHeader,
+  RadioRow,
+  SegmentedTabs,
+  StatePanel,
+} from './Ui';
+import { ReportsScreen } from './ReportsScreen';
+import { TopPerformersScreen } from './TopPerformersScreen';
+
+export type ReviewHubTab = 'review' | 'coverage' | 'performers';
 
 const MEETING_ORDER: Record<string, number> = { thursday: 0, saturday: 1, sunday: 2 };
 
 export const TaskReviewScreen: React.FC<{
+  user: UserInfo;
   data: ScheduleData | null;
+  month: string;
+  workspaceConfig: LocalWorkspaceConfig | null;
   personPhotos: Record<string, string>;
+  historyReviews: TaskReview[];
+  initialTab?: ReviewHubTab;
+  canOpenReview: boolean;
+  canOpenCoverage: boolean;
+  canOpenPerformers: boolean;
+  canManage: boolean;
   loadReviewRange: (start: Date, end: Date) => Promise<[Meeting[], TaskReview[]]>;
-  onViewTopPerformers: () => void;
+  loadAllReviews: (force?: boolean) => Promise<TaskReview[]>;
+  onMonthSelected: (nextMonth: string) => void;
   onReview: (
     meeting: Meeting,
     slot: Slot,
@@ -31,14 +55,61 @@ export const TaskReviewScreen: React.FC<{
     substitute: Person | null,
     originalStatus: string | null
   ) => Promise<void>;
-}> = ({ data, personPhotos, loadReviewRange, onViewTopPerformers, onReview }) => {
+  onGoManage: (departmentId?: string | null) => void;
+  onGoSettings: () => void;
+}> = ({
+  user,
+  data,
+  month,
+  workspaceConfig,
+  personPhotos,
+  historyReviews,
+  initialTab = 'review',
+  canOpenReview,
+  canOpenCoverage,
+  canOpenPerformers,
+  canManage,
+  loadReviewRange,
+  loadAllReviews,
+  onMonthSelected,
+  onReview,
+  onGoManage,
+  onGoSettings,
+}) => {
+  const tabs = useMemo(() => {
+    const list: Array<{ id: ReviewHubTab; label: string; icon: React.ReactNode }> = [];
+    if (canOpenReview) {
+      list.push({ id: 'review', label: 'Review', icon: <ClipboardCheck className="w-3.5 h-3.5" strokeWidth={1.75} /> });
+    }
+    if (canOpenCoverage) {
+      list.push({ id: 'coverage', label: 'Coverage', icon: <BarChart3 className="w-3.5 h-3.5" strokeWidth={1.75} /> });
+    }
+    if (canOpenPerformers) {
+      list.push({ id: 'performers', label: 'Performers', icon: <Trophy className="w-3.5 h-3.5" strokeWidth={1.75} /> });
+    }
+    return list;
+  }, [canOpenReview, canOpenCoverage, canOpenPerformers]);
+
+  const fallbackTab = tabs[0]?.id ?? 'coverage';
+  const [activeTab, setActiveTab] = useState<ReviewHubTab>(
+    tabs.some((t) => t.id === initialTab) ? initialTab : fallbackTab
+  );
+
+  useEffect(() => {
+    if (tabs.some((t) => t.id === initialTab)) setActiveTab(initialTab);
+    else if (!tabs.some((t) => t.id === activeTab)) setActiveTab(fallbackTab);
+  }, [initialTab, tabs, fallbackTab]);
+
+  // Review tab state
   const [weekStart, setWeekStart] = useState(() => startOfWeekMonday(new Date()));
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [reviews, setReviews] = useState<TaskReview[]>([]);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [didAutoExpand, setDidAutoExpand] = useState(false);
   const [selected, setSelected] = useState<[Meeting, Slot] | null>(null);
   const [substituteChoice, setSubstituteChoice] = useState<[Meeting, Slot, string] | null>(null);
   const [selectedSubstituteId, setSelectedSubstituteId] = useState<string | null>(null);
+  const [substituteQuery, setSubstituteQuery] = useState('');
   const [pendingOriginalStatus, setPendingOriginalStatus] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -50,9 +121,15 @@ export const TaskReviewScreen: React.FC<{
 
   useEffect(() => {
     setExpanded(new Set());
+    setDidAutoExpand(false);
   }, [weekStart]);
 
   useEffect(() => {
+    if (substituteChoice) setSubstituteQuery('');
+  }, [substituteChoice]);
+
+  useEffect(() => {
+    if (activeTab !== 'review' || !canOpenReview) return;
     let active = true;
     setLoading(true);
     setLoadError(false);
@@ -81,7 +158,7 @@ export const TaskReviewScreen: React.FC<{
     return () => {
       active = false;
     };
-  }, [weekStart, weekEnd, loadReviewRange, today, refresh]);
+  }, [activeTab, canOpenReview, weekStart, weekEnd, loadReviewRange, today, refresh]);
 
   const statusBySlot = useMemo(() => {
     const map = new Map<string, TaskReview>();
@@ -91,14 +168,42 @@ export const TaskReviewScreen: React.FC<{
     return map;
   }, [reviews]);
 
+  const totalAssigned = useMemo(
+    () => meetings.reduce((acc, m) => acc + m.slots.filter((s) => s.personId).length, 0),
+    [meetings]
+  );
+  const totalReviewed = useMemo(
+    () =>
+      meetings.reduce(
+        (acc, m) =>
+          acc +
+          m.slots.filter(
+            (s) =>
+              s.personId &&
+              statusBySlot.has(`${m.date}|${m.type}|${s.department}|${s.key.replace(/^dept:/, '')}`)
+          ).length,
+        0
+      ),
+    [meetings, statusBySlot]
+  );
+
+  useEffect(() => {
+    if (activeTab === 'review' && !loading && !didAutoExpand && meetings.length > 0) {
+      const firstPending =
+        meetings.find((m) =>
+          m.slots.some(
+            (s) =>
+              s.personId &&
+              !statusBySlot.has(`${m.date}|${m.type}|${s.department}|${s.key.replace(/^dept:/, '')}`)
+          )
+        ) ?? meetings[0];
+      setExpanded(new Set([`${firstPending.date}|${firstPending.type}`]));
+      setDidAutoExpand(true);
+    }
+  }, [activeTab, loading, didAutoExpand, meetings, statusBySlot]);
+
   const nextWeekAllowed = formatLocalDate(addDays(weekStart, 7)) <= today;
-  const allReviewed =
-    meetings.length > 0 &&
-    meetings.every((m) =>
-      m.slots
-        .filter((s) => s.personId)
-        .every((s) => statusBySlot.has(`${m.date}|${m.type}|${s.department}|${s.key.replace(/^dept:/, '')}`))
-    );
+  const allReviewed = totalAssigned > 0 && totalReviewed >= totalAssigned;
 
   const selectedReview = selected
     ? statusBySlot.get(
@@ -107,135 +212,195 @@ export const TaskReviewScreen: React.FC<{
     : undefined;
 
   const people = data?.people ?? [];
+  const filteredSubstitutes = useMemo(() => {
+    if (!substituteChoice) return [];
+    const q = substituteQuery.trim().toLowerCase();
+    return people.filter(
+      (p) => p.id !== substituteChoice[1].personId && (!q || p.name.toLowerCase().includes(q))
+    );
+  }, [people, substituteChoice, substituteQuery]);
 
   return (
-    <div className="p-4 pb-8 flex flex-col gap-3 animate-page-enter">
-      <div className="rounded-[20px] bg-[var(--md-surface-container-low)] px-2 py-1.5">
-        <PeriodHeader
-          title={<span className="text-sm font-semibold text-[var(--md-on-surface)] tabular-nums">{weekLabel}</span>}
-          prevLabel="Previous week"
-          nextLabel="Next week"
-          nextDisabled={!nextWeekAllowed}
-          onPrev={() => setWeekStart((d) => addDays(d, -7))}
-          onNext={() => setWeekStart((d) => addDays(d, 7))}
-        />
+    <div className="flex flex-col gap-5 animate-page-enter">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+        <div className="hidden lg:block">
+          <PageIntro
+            title="Task Review"
+            description="Review weekly assignments, inspect schedule coverage, and track top performers."
+          />
+        </div>
+        {tabs.length > 1 && (
+          <SegmentedTabs items={tabs} value={activeTab} onChange={setActiveTab} fullWidth={false} />
+        )}
       </div>
 
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={onViewTopPerformers}
-          className="px-3 py-1.5 rounded-full text-sm font-medium text-[var(--md-primary)] hover:bg-[var(--md-secondary-container)]/50"
-        >
-          View top performers
-        </button>
-      </div>
+      {activeTab === 'coverage' && (
+        <ReportsScreen
+          data={data}
+          month={month}
+          workspaceConfig={workspaceConfig}
+          canManage={canManage}
+          onMonthSelected={onMonthSelected}
+          onGoManage={(deptId) => onGoManage(deptId)}
+          onGoSettings={onGoSettings}
+        />
+      )}
 
-      {loading ? (
-        <LoadingStatePanel
-          title="Loading weekly review"
-          description="Checking assigned tasks and review status."
+      {activeTab === 'performers' && (
+        <TopPerformersScreen
+          user={user}
+          data={data}
+          month={month}
+          workspaceConfig={workspaceConfig}
+          historyReviews={historyReviews}
+          personPhotos={personPhotos}
+          loadAllReviews={loadAllReviews}
+          onGoTaskReview={() => setActiveTab(canOpenReview ? 'review' : fallbackTab)}
         />
-      ) : loadError ? (
-        <StatePanel
-          icon="cloud-off"
-          title="Couldn’t load this week"
-          description="Check your connection, then retry the weekly review."
-          isError
-          actionLabel="Try again"
-          onAction={() => setRefresh((r) => r + 1)}
-        />
-      ) : meetings.length === 0 ? (
-        <StatePanel
-          icon="calendar"
-          title="No meetings to review yet"
-          description="Assigned tasks appear here on or after the meeting day."
-        />
-      ) : allReviewed ? (
-        <StatePanel
-          icon="task-alt"
-          title="No weekly tasks to review"
-          description="All assigned tasks for this week have been reviewed."
-        />
-      ) : (
-        <div className="flex flex-col gap-3">
-          {meetings.map((meeting) => {
-            const assigned = meeting.slots.filter((s) => s.personId);
-            const reviewedCount = assigned.filter((s) =>
-              statusBySlot.has(`${meeting.date}|${meeting.type}|${s.department}|${s.key.replace(/^dept:/, '')}`)
-            ).length;
-            const key = `${meeting.date}|${meeting.type}`;
-            const isExpanded = expanded.has(key);
+      )}
 
-            return (
-              <div
-                key={key}
-                className="rounded-[20px] border border-[var(--md-outline-variant)] overflow-hidden bg-[var(--md-surface-container-lowest)]"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setExpanded((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(key)) next.delete(key);
-                      else next.add(key);
-                      return next;
-                    });
-                  }}
-                  className={`w-full text-left flex items-center justify-between gap-3 px-4 py-3.5 transition-colors ${
-                    isExpanded
-                      ? 'bg-[var(--md-surface-container-high)]'
-                      : 'bg-[var(--md-surface-container-low)]'
-                  }`}
-                >
-                  <div>
-                    <div className="text-sm font-semibold text-[var(--md-on-surface)]">
-                      {meetingTitle(meeting)}, {friendlyDate(meeting.date)}
-                    </div>
-                    <div className="text-xs text-[var(--md-on-surface-variant)] mt-0.5 tabular-nums">
-                      {prettyTime(meeting.time)} · {reviewedCount} of {assigned.length} reviewed
-                    </div>
-                  </div>
-                  {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
-                </button>
-
-                {isExpanded && (
-                  <div className="divide-y divide-[var(--md-outline-variant)]/70">
-                    {assigned.map((slot) => {
-                      const rev = statusBySlot.get(
-                        `${meeting.date}|${meeting.type}|${slot.department}|${slot.key.replace(/^dept:/, '')}`
-                      );
-                      const subName = rev ? substitutePersonName(rev) : null;
-                      return (
-                        <button
-                          key={`${slot.department}|${slot.key}`}
-                          type="button"
-                          onClick={() => setSelected([meeting, slot])}
-                          className="w-full text-left flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[var(--md-surface-container)]/60 transition-colors"
-                        >
-                          <div className="min-w-0">
-                            <div
-                              className={`text-xs font-medium ${
-                                rev ? 'text-[var(--md-on-surface-variant)]' : 'text-[var(--md-primary)]'
-                              }`}
-                            >
-                              {rev ? reviewDisplayStatus(rev) : 'Needs review'}
-                            </div>
-                            <div className="text-sm font-medium text-[var(--md-on-surface)]">{slot.label}</div>
-                            <div className="text-xs text-[var(--md-on-surface-variant)]">
-                              {slot.name || 'Assigned personnel'}
-                              {subName ? ` · Substitute: ${subName}` : ''}
-                            </div>
-                          </div>
-                          <ChevronRight className="w-4 h-4 text-[var(--md-on-surface-variant)] shrink-0" />
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+      {activeTab === 'review' && canOpenReview && (
+        <div className="flex flex-col gap-4">
+          <div className="rounded-2xl bg-[var(--md-surface-container-lowest)] dark:bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/55 p-4 flex flex-col gap-3">
+            <PeriodHeader
+              title={<span className="text-sm font-semibold text-[var(--md-on-surface)] tabular-nums">{weekLabel}</span>}
+              prevLabel="Previous week"
+              nextLabel="Next week"
+              nextDisabled={!nextWeekAllowed}
+              onPrev={() => setWeekStart((d) => addDays(d, -7))}
+              onNext={() => setWeekStart((d) => addDays(d, 7))}
+            />
+            {totalAssigned > 0 && (
+              <div className="flex items-center gap-3 pt-1">
+                <div className="flex-1 h-2 rounded-full bg-[var(--md-surface-container-high)] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[var(--md-primary)] transition-all duration-300"
+                    style={{ width: `${Math.round((totalReviewed / totalAssigned) * 100)}%` }}
+                  />
+                </div>
+                <div className="text-xs font-semibold text-[var(--md-on-surface)] tabular-nums whitespace-nowrap shrink-0">
+                  {totalReviewed} / {totalAssigned} reviewed
+                </div>
               </div>
-            );
-          })}
+            )}
+          </div>
+
+          {loading ? (
+            <LoadingStatePanel
+              title="Loading weekly review"
+              description="Checking assigned tasks and review status."
+            />
+          ) : loadError ? (
+            <StatePanel
+              icon="cloud-off"
+              title="Couldn’t load this week"
+              description="Check your connection, then retry the weekly review."
+              isError
+              actionLabel="Try again"
+              onAction={() => setRefresh((r) => r + 1)}
+            />
+          ) : meetings.length === 0 ? (
+            <StatePanel
+              icon="calendar"
+              title="No meetings to review yet"
+              description="Assigned tasks appear here on or after the meeting day."
+            />
+          ) : (
+            <div className="flex flex-col gap-3">
+              {allReviewed && (
+                <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[var(--md-secondary-container)]/70 text-[var(--md-on-secondary-container)]">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--md-primary)]" strokeWidth={1.75} />
+                  <span className="text-xs font-medium">
+                    All weekly tasks reviewed. Select any row below if you need to update a status.
+                  </span>
+                </div>
+              )}
+
+              {meetings.map((meeting) => {
+                const assigned = meeting.slots.filter((s) => s.personId);
+                const reviewedCount = assigned.filter((s) =>
+                  statusBySlot.has(`${meeting.date}|${meeting.type}|${s.department}|${s.key.replace(/^dept:/, '')}`)
+                ).length;
+                const key = `${meeting.date}|${meeting.type}`;
+                const isExpanded = expanded.has(key);
+
+                return (
+                  <div
+                    key={key}
+                    className="rounded-2xl border border-[var(--md-outline-variant)]/55 overflow-hidden bg-[var(--md-surface-container-lowest)] dark:bg-[var(--md-surface-container)]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExpanded((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(key)) next.delete(key);
+                          else next.add(key);
+                          return next;
+                        });
+                      }}
+                      className={`w-full text-left flex items-center justify-between gap-3 px-4 py-3.5 transition-colors ${
+                        isExpanded
+                          ? 'bg-[var(--md-secondary-container)]/70 text-[var(--md-on-secondary-container)]'
+                          : 'hover:bg-[var(--md-surface-container)] dark:hover:bg-[var(--md-surface-container-high)]'
+                      }`}
+                    >
+                      <div>
+                        <div className="text-sm font-semibold">
+                          {meetingTitle(meeting)}, {friendlyDate(meeting.date)}
+                        </div>
+                        <div className="text-xs opacity-80 mt-0.5 tabular-nums">
+                          {prettyTime(meeting.time)} · {reviewedCount} of {assigned.length} reviewed
+                        </div>
+                      </div>
+                      {isExpanded ? (
+                        <ChevronUp className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                      )}
+                    </button>
+
+                    {isExpanded && (
+                      <div className="divide-y divide-[var(--md-outline-variant)]/45">
+                        {assigned.map((slot) => {
+                          const rev = statusBySlot.get(
+                            `${meeting.date}|${meeting.type}|${slot.department}|${slot.key.replace(/^dept:/, '')}`
+                          );
+                          const subName = rev ? substitutePersonName(rev) : null;
+                          return (
+                            <button
+                              key={`${slot.department}|${slot.key}`}
+                              type="button"
+                              onClick={() => setSelected([meeting, slot])}
+                              className="w-full text-left flex items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--md-surface-container)]/70 dark:hover:bg-[var(--md-surface-container-high)]/60 transition-colors"
+                            >
+                              <div className="min-w-0 flex-1 grid grid-cols-1 sm:grid-cols-3 sm:items-center gap-0.5 sm:gap-4">
+                                <div className="text-sm font-medium text-[var(--md-on-surface)] truncate">
+                                  {slot.label}
+                                </div>
+                                <div className="text-xs sm:text-sm text-[var(--md-on-surface-variant)] truncate">
+                                  {slot.name || 'Assigned personnel'}
+                                  {subName ? ` · Sub: ${subName}` : ''}
+                                </div>
+                                <div
+                                  className={`text-xs font-semibold sm:text-right ${
+                                    rev ? 'text-[var(--md-on-surface-variant)]' : 'text-[var(--md-primary)]'
+                                  }`}
+                                >
+                                  {rev ? reviewDisplayStatus(rev) : 'Needs review'}
+                                </div>
+                              </div>
+                              <ChevronRight className="w-4 h-4 text-[var(--md-on-surface-variant)] shrink-0" strokeWidth={1.75} />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -243,7 +408,7 @@ export const TaskReviewScreen: React.FC<{
         {selected && (
           <div className="flex flex-col max-h-[82vh]">
             <div className="px-6 py-4">
-              <h3 className="text-xl font-semibold text-[var(--md-on-surface)]">Review task</h3>
+              <h3 className="text-lg font-semibold text-[var(--md-on-surface)]">Review task</h3>
             </div>
             <div className="flex items-center gap-3 px-6 py-3 bg-[var(--md-surface-container)]">
               <Avatar
@@ -302,13 +467,9 @@ export const TaskReviewScreen: React.FC<{
               ))}
             </div>
             <div className="px-4 py-3 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                className="px-4 py-2 rounded-full text-sm font-medium text-[var(--md-primary)]"
-              >
+              <Button variant="ghost" size="sm" onClick={() => setSelected(null)}>
                 Cancel
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -317,14 +478,29 @@ export const TaskReviewScreen: React.FC<{
       <ModalDialog open={Boolean(substituteChoice)} onClose={() => setSubstituteChoice(null)} maxWidth={440}>
         {substituteChoice && (
           <div className="flex flex-col max-h-[82vh]">
-            <div className="px-6 py-4 border-b border-[var(--md-outline-variant)]">
-              <h3 className="text-xl font-semibold text-[var(--md-on-surface)]">
-                {substituteChoice[2] === 'cancelled' ? 'Who substituted?' : 'Who covered this task?'}
-              </h3>
-              <p className="text-xs text-[var(--md-on-surface-variant)] mt-1">
-                {substituteChoice[1].name || 'Assigned person'} · {substituteChoice[1].label} ·{' '}
-                {friendlyDate(substituteChoice[0].date)}
-              </p>
+            <div className="px-5 pt-5 pb-3 border-b border-[var(--md-outline-variant)]/55 flex flex-col gap-2.5">
+              <div>
+                <h3 className="text-lg font-semibold text-[var(--md-on-surface)]">
+                  {substituteChoice[2] === 'cancelled' ? 'Who substituted?' : 'Who covered this task?'}
+                </h3>
+                <p className="text-xs text-[var(--md-on-surface-variant)] mt-0.5">
+                  {substituteChoice[1].name || 'Assigned person'} · {substituteChoice[1].label} ·{' '}
+                  {friendlyDate(substituteChoice[0].date)}
+                </p>
+              </div>
+              <div className="relative">
+                <Search
+                  className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--md-on-surface-variant)]"
+                  strokeWidth={1.75}
+                />
+                <input
+                  type="text"
+                  value={substituteQuery}
+                  onChange={(e) => setSubstituteQuery(e.target.value)}
+                  placeholder="Search personnel"
+                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-transparent border border-[var(--md-outline)] text-sm text-[var(--md-on-surface)] focus:outline-none focus:border-[var(--md-primary)]"
+                />
+              </div>
             </div>
             <div className="flex-1 overflow-y-auto py-1">
               <RadioRow
@@ -332,9 +508,12 @@ export const TaskReviewScreen: React.FC<{
                 selected={selectedSubstituteId === null}
                 onClick={() => setSelectedSubstituteId(null)}
               />
-              {people
-                .filter((p) => p.id !== substituteChoice[1].personId)
-                .map((candidate) => (
+              {filteredSubstitutes.length === 0 ? (
+                <p className="px-5 py-4 text-sm text-[var(--md-on-surface-variant)]">
+                  No people match your search.
+                </p>
+              ) : (
+                filteredSubstitutes.map((candidate) => (
                   <RadioRow
                     key={candidate.id}
                     label={candidate.name}
@@ -343,18 +522,15 @@ export const TaskReviewScreen: React.FC<{
                     selected={selectedSubstituteId === candidate.id}
                     onClick={() => setSelectedSubstituteId(candidate.id)}
                   />
-                ))}
+                ))
+              )}
             </div>
-            <div className="px-4 py-3 border-t border-[var(--md-outline-variant)] flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setSubstituteChoice(null)}
-                className="px-4 py-2 rounded-full text-sm font-medium text-[var(--md-primary)]"
-              >
+            <div className="px-4 py-3 border-t border-[var(--md-outline-variant)]/55 flex justify-end gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setSubstituteChoice(null)}>
                 Cancel
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                size="sm"
                 onClick={async () => {
                   const [meeting, slot, status] = substituteChoice;
                   const substitute = selectedSubstituteId
@@ -364,10 +540,9 @@ export const TaskReviewScreen: React.FC<{
                   await onReview(meeting, slot, status, substitute, pendingOriginalStatus);
                   setRefresh((r) => r + 1);
                 }}
-                className="px-5 py-2 rounded-full text-sm font-semibold bg-[var(--md-primary)] text-[var(--md-on-primary)]"
               >
                 Save
-              </button>
+              </Button>
             </div>
           </div>
         )}

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import { LocalDepartment, LocalMeetingRule, LocalWorkspaceConfig } from '../types';
 import { dayName, newUuid } from '../utils';
-import { AppSwitch, FilterButton, ModalDialog, ProgressIndicator } from './Ui';
+import { AppSwitch, Button, FilterButton, ModalDialog, ProgressIndicator, SegmentedTabs } from './Ui';
 
 type Tab = 'groups' | 'departments' | 'meetings';
 
@@ -83,28 +83,19 @@ export const WorkspaceConfigDialog: React.FC<{
           <h2 className="text-xl font-semibold text-[var(--md-on-surface)]">Workspace setup</h2>
         </div>
 
-        <div className="flex border-b border-[var(--md-outline-variant)] px-2">
-          {(
-            [
-              ['groups', 'Groups'],
-              ['departments', 'Departments'],
-              ['meetings', 'Meetings'],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              disabled={saving}
-              onClick={() => setTab(id)}
-              className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-                tab === id
-                  ? 'border-[var(--md-primary)] text-[var(--md-primary)]'
-                  : 'border-transparent text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)]'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="px-5 pb-3 border-b border-[var(--md-outline-variant)]/55">
+          <SegmentedTabs<Tab>
+            fullWidth
+            value={tab}
+            onChange={(next) => {
+              if (!saving) setTab(next);
+            }}
+            items={[
+              { id: 'groups', label: 'Groups' },
+              { id: 'departments', label: 'Departments' },
+              { id: 'meetings', label: 'Meetings' },
+            ]}
+          />
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
@@ -122,9 +113,9 @@ export const WorkspaceConfigDialog: React.FC<{
                   disabled={saving || groupCount <= 0}
                   onClick={() => setGroupCount((c) => Math.max(0, c - 1))}
                   aria-label="Remove one group"
-                  className="w-11 h-11 rounded-full border border-[var(--md-outline)] inline-flex items-center justify-center disabled:opacity-35 hover:bg-[var(--md-surface-container)]"
+                  className="w-10 h-10 rounded-lg border border-[var(--md-outline)] inline-flex items-center justify-center disabled:opacity-35 hover:bg-[var(--md-surface-container)]"
                 >
-                  <Minus className="w-5 h-5" />
+                  <Minus className="w-4 h-4" strokeWidth={1.75} />
                 </button>
                 <span className="text-3xl font-semibold tabular-nums min-w-[3ch] text-center">
                   {groupCount}
@@ -134,9 +125,9 @@ export const WorkspaceConfigDialog: React.FC<{
                   disabled={saving || groupCount >= maxGroups}
                   onClick={() => setGroupCount((c) => Math.min(maxGroups, c + 1))}
                   aria-label="Add one group"
-                  className="w-11 h-11 rounded-full border border-[var(--md-outline)] inline-flex items-center justify-center disabled:opacity-35 hover:bg-[var(--md-surface-container)]"
+                  className="w-10 h-10 rounded-lg border border-[var(--md-outline)] inline-flex items-center justify-center disabled:opacity-35 hover:bg-[var(--md-surface-container)]"
                 >
-                  <Plus className="w-5 h-5" />
+                  <Plus className="w-4 h-4" strokeWidth={1.75} />
                 </button>
               </div>
               {groupCount < initial.groupCount && (
@@ -152,7 +143,7 @@ export const WorkspaceConfigDialog: React.FC<{
               {departments.map((dept) => (
                 <div
                   key={dept.id}
-                  className="rounded-[20px] border border-[var(--md-outline-variant)] p-4 flex flex-col gap-2.5 bg-[var(--md-surface-container-lowest)]"
+                  className="rounded-xl border border-[var(--md-outline-variant)] p-4 flex flex-col gap-2.5 bg-[var(--md-surface-container-lowest)]"
                 >
                   <div className="flex items-center gap-2">
                     <input
@@ -174,9 +165,9 @@ export const WorkspaceConfigDialog: React.FC<{
                       disabled={saving}
                       aria-label={`Remove ${dept.label}`}
                       onClick={() => setDepartments((prev) => prev.filter((d) => d.id !== dept.id))}
-                      className="p-2 rounded-full text-[var(--md-error)] hover:bg-[var(--md-error-container)]/40"
+                      className="p-2 rounded-lg text-[var(--md-error)] hover:bg-[var(--md-error-container)]/40"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-4 h-4" strokeWidth={1.75} />
                     </button>
                   </div>
 
@@ -217,15 +208,17 @@ export const WorkspaceConfigDialog: React.FC<{
                               roles: dept.roles.filter((r) => r.id !== role.id),
                             })
                           }
-                          className="p-1.5 rounded-full text-[var(--md-error)] hover:bg-[var(--md-error-container)]/40"
+                          className="p-1.5 rounded-lg text-[var(--md-error)] hover:bg-[var(--md-error-container)]/40"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                         </button>
                       </div>
                     ))}
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       disabled={saving}
+                      className="self-start"
                       onClick={() =>
                         updateDept({
                           ...dept,
@@ -235,10 +228,9 @@ export const WorkspaceConfigDialog: React.FC<{
                           ],
                         })
                       }
-                      className="self-start px-3 py-1.5 rounded-full text-xs font-semibold text-[var(--md-primary)] hover:bg-[var(--md-secondary-container)]/50"
                     >
                       + Add role
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ))}
@@ -252,9 +244,11 @@ export const WorkspaceConfigDialog: React.FC<{
                   placeholder="New department name"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--md-outline)] text-sm bg-transparent"
                 />
-                <button
-                  type="button"
+                <Button
+                  variant="tonal"
+                  size="sm"
                   disabled={saving || !newDepartment.trim()}
+                  className="self-start"
                   onClick={() => {
                     setDepartments((prev) => [
                       ...prev,
@@ -262,10 +256,9 @@ export const WorkspaceConfigDialog: React.FC<{
                     ]);
                     setNewDepartment('');
                   }}
-                  className="self-start px-4 py-2 rounded-full text-sm font-semibold bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] disabled:opacity-45"
                 >
                   Add department
-                </button>
+                </Button>
               </div>
             </>
           )}
@@ -275,7 +268,7 @@ export const WorkspaceConfigDialog: React.FC<{
               {meetings.map((meeting) => (
                 <div
                   key={meeting.id}
-                  className="rounded-[20px] border border-[var(--md-outline-variant)] p-4 flex flex-col gap-2.5 bg-[var(--md-surface-container-lowest)]"
+                  className="rounded-xl border border-[var(--md-outline-variant)] p-4 flex flex-col gap-2.5 bg-[var(--md-surface-container-lowest)]"
                 >
                   <div className="flex items-center gap-2">
                     <input
@@ -297,9 +290,9 @@ export const WorkspaceConfigDialog: React.FC<{
                       disabled={saving}
                       aria-label={`Remove ${meeting.label}`}
                       onClick={() => setMeetings((prev) => prev.filter((m) => m.id !== meeting.id))}
-                      className="p-2 rounded-full text-[var(--md-error)] hover:bg-[var(--md-error-container)]/40"
+                      className="p-2 rounded-lg text-[var(--md-error)] hover:bg-[var(--md-error-container)]/40"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-4 h-4" strokeWidth={1.75} />
                     </button>
                   </div>
 
@@ -385,9 +378,11 @@ export const WorkspaceConfigDialog: React.FC<{
                     className="px-3 py-2 rounded-xl border border-[var(--md-outline-variant)] text-xs bg-[var(--md-surface-container)] text-[var(--md-on-surface)]"
                   />
                 </div>
-                <button
-                  type="button"
+                <Button
+                  variant="tonal"
+                  size="sm"
                   disabled={saving || !newMeeting.trim() || !newMeetingTime}
+                  className="self-start"
                   onClick={() => {
                     const allGroups = Array.from({ length: groupCount }, (_, i) => i + 1);
                     setMeetings((prev) => [
@@ -403,10 +398,9 @@ export const WorkspaceConfigDialog: React.FC<{
                     ]);
                     setNewMeeting('');
                   }}
-                  className="self-start px-4 py-2 rounded-full text-sm font-semibold bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] disabled:opacity-45"
                 >
                   Add meeting
-                </button>
+                </Button>
               </div>
             </>
           )}
@@ -415,23 +409,13 @@ export const WorkspaceConfigDialog: React.FC<{
         {error && <p className="px-5 py-2 text-xs text-[var(--md-error)]">{error}</p>}
 
         <div className="px-4 py-3 border-t border-[var(--md-outline-variant)] flex justify-end gap-2">
-          <button
-            type="button"
-            disabled={saving}
-            onClick={onClose}
-            className="px-4 py-2 rounded-full text-sm font-medium text-[var(--md-primary)]"
-          >
+          <Button variant="ghost" size="sm" disabled={saving} onClick={onClose}>
             Cancel
-          </button>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={handleSave}
-            className="px-5 py-2 rounded-full text-sm font-semibold bg-[var(--md-primary)] text-[var(--md-on-primary)] inline-flex items-center gap-2 disabled:opacity-45"
-          >
+          </Button>
+          <Button size="sm" disabled={saving} onClick={handleSave}>
             {saving && <ProgressIndicator size={16} />}
             Save setup
-          </button>
+          </Button>
         </div>
       </div>
     </ModalDialog>

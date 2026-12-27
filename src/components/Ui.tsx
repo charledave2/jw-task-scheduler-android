@@ -1,9 +1,19 @@
 import React, { useEffect } from 'react';
-import { ChevronLeft, ChevronRight, CloudOff, AlertCircle, CalendarDays, Search, Trophy, CheckCircle2, Users } from 'lucide-react';
+import {
+  AlertCircle,
+  CalendarDays,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  CloudOff,
+  Search,
+  Trophy,
+  Users,
+} from 'lucide-react';
 
 export const BrandMark: React.FC<{ size?: number; className?: string }> = ({ size = 32, className = '' }) => (
   <div
-    className={`inline-flex items-center justify-center shrink-0 rounded-[28%] bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] ${className}`}
+    className={`inline-flex items-center justify-center shrink-0 rounded-[22%] bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] ${className}`}
     style={{ width: size, height: size }}
     aria-hidden="true"
   >
@@ -29,13 +39,89 @@ export const BrandMark: React.FC<{ size?: number; className?: string }> = ({ siz
   </div>
 );
 
-export const ProgressIndicator: React.FC<{ size?: number; label?: string }> = ({ size = 44, label }) => {
+export type ButtonVariant = 'primary' | 'tonal' | 'outlined' | 'ghost' | 'danger';
+export type ButtonSize = 'sm' | 'md';
+
+export const Button: React.FC<
+  React.ButtonHTMLAttributes<HTMLButtonElement> & {
+    variant?: ButtonVariant;
+    size?: ButtonSize;
+  }
+> = ({ variant = 'primary', size = 'md', className = '', type = 'button', ...props }) => {
+  const sizeClass =
+    size === 'sm'
+      ? 'h-9 px-3.5 text-xs gap-1.5 rounded-lg'
+      : 'h-11 lg:h-10 px-4 text-sm gap-2 rounded-lg';
+
+  const variantClass =
+    variant === 'primary'
+      ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)] hover:brightness-95 active:scale-[0.99]'
+      : variant === 'tonal'
+        ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] hover:brightness-95 active:scale-[0.99]'
+        : variant === 'outlined'
+          ? 'bg-transparent border border-[var(--md-outline-variant)] text-[var(--md-on-surface)] hover:bg-[var(--md-surface-container)] dark:hover:bg-[var(--md-surface-container-high)]'
+          : variant === 'danger'
+            ? 'bg-transparent text-[var(--md-error)] hover:bg-[var(--md-error-container)]/50'
+            : 'bg-transparent text-[var(--md-primary)] hover:bg-[var(--md-secondary-container)]/55';
+
+  return (
+    <button
+      type={type}
+      className={`inline-flex items-center justify-center font-semibold whitespace-nowrap shrink-0 transition-all duration-150 disabled:opacity-45 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-[var(--md-primary)] ${sizeClass} ${variantClass} ${className}`}
+      {...props}
+    />
+  );
+};
+
+export const SegmentedTabs = <T extends string>({
+  items,
+  value,
+  onChange,
+  fullWidth = false,
+}: {
+  items: ReadonlyArray<{ id: T; label: string; icon?: React.ReactNode }>;
+  value: T;
+  onChange: (next: T) => void;
+  fullWidth?: boolean;
+}) => (
+  <div
+    role="tablist"
+    className={`inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/45 ${
+      fullWidth ? 'w-full' : ''
+    }`}
+  >
+    {items.map((item) => {
+      const active = value === item.id;
+      return (
+        <button
+          key={item.id}
+          type="button"
+          role="tab"
+          aria-selected={active}
+          onClick={() => onChange(item.id)}
+          className={`inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-lg text-xs font-semibold transition-all duration-150 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--md-primary)] ${
+            fullWidth ? 'flex-1' : ''
+          } ${
+            active
+              ? 'bg-[var(--md-surface-container-lowest)] dark:bg-[var(--md-surface-container-high)] text-[var(--md-on-surface)] shadow-xs'
+              : 'text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)]'
+          }`}
+        >
+          {item.icon}
+          <span>{item.label}</span>
+        </button>
+      );
+    })}
+  </div>
+);
+
+export const ProgressIndicator: React.FC<{ size?: number; label?: string }> = ({ size = 40, label }) => {
   const contained = size >= 32;
   const strokeSize = contained ? size - 14 : size;
   return (
     <div
-      className={`inline-flex items-center justify-center rounded-full ${
-        contained ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]' : 'text-[var(--md-primary)]'
+      className={`inline-flex items-center justify-center rounded-full shrink-0 ${
+        contained ? 'bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]' : 'text-current'
       }`}
       style={{ width: size, height: size }}
       role="status"
@@ -47,11 +133,11 @@ export const ProgressIndicator: React.FC<{ size?: number; label?: string }> = ({
         className="animate-spin"
         style={{ width: strokeSize, height: strokeSize }}
       >
-        <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeOpacity="0.2" strokeWidth={contained ? 2.8 : 2.4} />
+        <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeOpacity="0.22" strokeWidth={contained ? 2.6 : 2.4} />
         <path
           d="M21.5 12a9.5 9.5 0 0 0-9.5-9.5"
           stroke="currentColor"
-          strokeWidth={contained ? 2.8 : 2.4}
+          strokeWidth={contained ? 2.6 : 2.4}
           strokeLinecap="round"
         />
       </svg>
@@ -68,11 +154,11 @@ export const Avatar: React.FC<{ name: string; size?: number; photo?: string | nu
   const initial = name.trim().charAt(0).toUpperCase() || '?';
   return (
     <div
-      className={`inline-flex items-center justify-center shrink-0 rounded-full overflow-hidden bg-[var(--md-secondary-container)] text-[var(--md-primary)] font-bold select-none ${className}`}
-      style={{ width: size, height: size, fontSize: Math.max(12, Math.round(size * 0.36)) }}
+      className={`inline-flex items-center justify-center shrink-0 rounded-full overflow-hidden bg-[var(--md-secondary-container)] text-[var(--md-primary)] font-semibold select-none ${className}`}
+      style={{ width: size, height: size, fontSize: Math.max(12, Math.round(size * 0.37)) }}
     >
       {photo ? (
-        <img src={photo} alt={name || 'Profile photo'} className="w-full h-full object-cover" />
+        <img src={photo} alt={name || 'Profile photo'} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
       ) : (
         <span>{initial}</span>
       )}
@@ -98,7 +184,7 @@ export const ModalDialog: React.FC<{
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       onMouseDown={(e) => {
@@ -106,7 +192,7 @@ export const ModalDialog: React.FC<{
       }}
     >
       <div
-        className="w-full max-h-[88vh] flex flex-col rounded-[28px] bg-[var(--md-surface-container-high)] text-[var(--md-on-surface)] overflow-hidden"
+        className="w-full max-h-[88vh] flex flex-col rounded-2xl bg-[var(--md-surface-container-lowest)] dark:bg-[var(--md-surface-container)] text-[var(--md-on-surface)] border border-[var(--md-outline-variant)]/60 shadow-xl overflow-hidden animate-modal-enter"
         style={{ maxWidth }}
       >
         {children}
@@ -114,6 +200,24 @@ export const ModalDialog: React.FC<{
     </div>
   );
 };
+
+export const PageIntro: React.FC<{
+  title: string;
+  description?: string;
+  action?: React.ReactNode;
+}> = ({ title, description, action }) => (
+  <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="min-w-0">
+      <h1 className="text-2xl lg:text-[28px] font-semibold text-[var(--md-on-surface)] tracking-tight leading-tight">
+        {title}
+      </h1>
+      {description && (
+        <p className="mt-1 text-sm text-[var(--md-on-surface-variant)] leading-relaxed">{description}</p>
+      )}
+    </div>
+    {action && <div className="shrink-0">{action}</div>}
+  </div>
+);
 
 export const PeriodHeader: React.FC<{
   title: React.ReactNode;
@@ -132,25 +236,27 @@ export const PeriodHeader: React.FC<{
   nextLabel = 'Next',
   resetAction,
 }) => (
-  <div className="flex flex-wrap items-center justify-between gap-2 w-full">
-    <div className="flex items-center flex-1 min-w-[200px]">
+  <div className="flex items-center justify-between gap-2 w-full">
+    <div className="flex items-center gap-1 min-w-0 flex-1 sm:flex-initial">
       <button
         type="button"
         onClick={onPrev}
         aria-label={prevLabel}
-        className="inline-flex items-center justify-center w-10 h-10 rounded-full hover:bg-[var(--md-surface-container-high)] text-[var(--md-on-surface)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--md-primary)]"
+        className="inline-flex items-center justify-center w-9 h-9 rounded-lg hover:bg-[var(--md-surface-container-high)] text-[var(--md-on-surface)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--md-primary)] shrink-0"
       >
-        <ChevronLeft className="w-5 h-5" />
+        <ChevronLeft className="w-4 h-4" strokeWidth={1.75} />
       </button>
-      <div className="flex-1 flex justify-center text-center min-w-0">{title}</div>
+      <div className="flex-1 sm:flex-initial sm:min-w-[168px] flex justify-center text-center min-w-0">
+        {title}
+      </div>
       <button
         type="button"
         onClick={onNext}
         disabled={nextDisabled}
         aria-label={nextLabel}
-        className="inline-flex items-center justify-center w-10 h-10 rounded-full hover:bg-[var(--md-surface-container-high)] text-[var(--md-on-surface)] disabled:opacity-35 disabled:pointer-events-none transition-colors focus-visible:outline-2 focus-visible:outline-[var(--md-primary)]"
+        className="inline-flex items-center justify-center w-9 h-9 rounded-lg hover:bg-[var(--md-surface-container-high)] text-[var(--md-on-surface)] disabled:opacity-35 disabled:pointer-events-none transition-colors focus-visible:outline-2 focus-visible:outline-[var(--md-primary)] shrink-0"
       >
-        <ChevronRight className="w-5 h-5" />
+        <ChevronRight className="w-4 h-4" strokeWidth={1.75} />
       </button>
     </div>
     {resetAction && <div className="shrink-0">{resetAction}</div>}
@@ -158,8 +264,8 @@ export const PeriodHeader: React.FC<{
 );
 
 export const LoadingStatePanel: React.FC<{ title: string; description: string }> = ({ title, description }) => (
-  <div className="flex flex-col items-center justify-center text-center gap-3 py-12 px-6">
-    <ProgressIndicator size={44} label={title} />
+  <div className="flex flex-col items-center justify-center text-center gap-3 py-14 px-6">
+    <ProgressIndicator size={40} label={title} />
     <p className="text-base font-semibold text-[var(--md-on-surface)]">{title}</p>
     <p className="text-sm text-[var(--md-on-surface-variant)] max-w-sm">{description}</p>
   </div>
@@ -189,26 +295,22 @@ export const StatePanel: React.FC<{
                 : Users;
 
   return (
-    <div className="flex flex-col items-center justify-center text-center gap-3 py-10 px-6">
+    <div className="flex flex-col items-center justify-center text-center gap-3 py-12 px-6 rounded-2xl bg-[var(--md-surface-container-lowest)] dark:bg-[var(--md-surface-container)]/60 border border-[var(--md-outline-variant)]/55">
       <div
-        className={`w-12 h-12 rounded-2xl inline-flex items-center justify-center ${
+        className={`w-11 h-11 rounded-xl inline-flex items-center justify-center ${
           isError
             ? 'bg-[var(--md-error-container)] text-[var(--md-on-error-container)]'
             : 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
         }`}
       >
-        <IconComp className="w-6 h-6" />
+        <IconComp className="w-5 h-5" strokeWidth={1.75} />
       </div>
       <h3 className="text-base font-semibold text-[var(--md-on-surface)]">{title}</h3>
-      <p className="text-sm text-[var(--md-on-surface-variant)] max-w-sm">{description}</p>
+      <p className="text-sm text-[var(--md-on-surface-variant)] max-w-sm leading-relaxed">{description}</p>
       {actionLabel && onAction && (
-        <button
-          type="button"
-          onClick={onAction}
-          className="mt-1 px-5 py-2.5 rounded-full text-sm font-semibold bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] hover:brightness-95 transition-all"
-        >
+        <Button onClick={onAction} className="mt-1">
           {actionLabel}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -219,16 +321,12 @@ export const SectionTitle: React.FC<{ title: string; action?: string; onAction?:
   action,
   onAction,
 }) => (
-  <div className="flex items-center justify-between pt-5 pb-2">
-    <h2 className="text-base font-bold text-[var(--md-on-surface)]">{title}</h2>
+  <div className="flex items-center justify-between pt-2 pb-2.5">
+    <h2 className="text-lg font-semibold text-[var(--md-on-surface)] tracking-tight">{title}</h2>
     {action && onAction && (
-      <button
-        type="button"
-        onClick={onAction}
-        className="px-2.5 py-1.5 rounded-full text-sm font-medium text-[var(--md-primary)] hover:bg-[var(--md-secondary-container)]/50 transition-colors whitespace-nowrap shrink-0"
-      >
+      <Button variant="ghost" size="sm" onClick={onAction}>
         {action}
-      </button>
+      </Button>
     )}
   </div>
 );
@@ -247,14 +345,16 @@ export const RowCard: React.FC<{
     <Tag
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`w-full text-left flex items-center gap-3 px-4 py-3.5 rounded-[20px] bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)]/70 transition-colors ${
-        onClick ? 'hover:bg-[var(--md-surface-container)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--md-primary)]' : ''
+      className={`w-full text-left flex items-center gap-3.5 px-4 py-3 rounded-xl bg-[var(--md-surface-container-lowest)] dark:bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/55 transition-colors ${
+        onClick
+          ? 'hover:bg-[var(--md-surface-container)] dark:hover:bg-[var(--md-surface-container-high)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--md-primary)]'
+          : ''
       }`}
     >
       {photoName !== undefined ? (
-        <Avatar name={photoName} size={40} photo={photo} />
+        <Avatar name={photoName} size={38} photo={photo} />
       ) : icon ? (
-        <div className="w-10 h-10 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] inline-flex items-center justify-center shrink-0">
+        <div className="w-9 h-9 rounded-lg bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] inline-flex items-center justify-center shrink-0">
           {icon}
         </div>
       ) : null}
@@ -266,29 +366,39 @@ export const RowCard: React.FC<{
       </div>
       {trailing !== undefined ? (
         typeof trailing === 'string' ? (
-          <span className="text-xs font-medium text-[var(--md-on-surface-variant)] shrink-0 tabular-nums">
+          <span className="text-xs font-medium text-[var(--md-on-surface-variant)] shrink-0 tabular-nums whitespace-nowrap">
             {trailing}
           </span>
         ) : (
           <div className="shrink-0">{trailing}</div>
         )
       ) : onClick ? (
-        <ChevronRight className="w-4 h-4 text-[var(--md-on-surface-variant)] shrink-0" />
+        <ChevronRight className="w-4 h-4 text-[var(--md-on-surface-variant)] shrink-0" strokeWidth={1.75} />
       ) : null}
     </Tag>
   );
 };
 
-export const EmptyCard: React.FC<{ text: string }> = ({ text }) => (
-  <div className="w-full rounded-[20px] bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)] px-5 py-5 text-sm text-[var(--md-on-surface-variant)]">
-    {text}
+export const EmptyCard: React.FC<{ text: string; actionLabel?: string; onAction?: () => void }> = ({
+  text,
+  actionLabel,
+  onAction,
+}) => (
+  <div className="w-full rounded-xl bg-[var(--md-surface-container-lowest)] dark:bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/55 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+    <span className="text-sm text-[var(--md-on-surface-variant)]">{text}</span>
+    {actionLabel && onAction && (
+      <Button variant="tonal" size="sm" onClick={onAction}>
+        {actionLabel}
+      </Button>
+    )}
   </div>
 );
 
-export const MetricCard: React.FC<{ value: string; label: string }> = ({ value, label }) => (
-  <div className="flex-1 min-w-0 rounded-[20px] bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)]/70 p-4">
-    <div className="text-xl font-bold text-[var(--md-on-surface)] tabular-nums">{value}</div>
-    <div className="text-xs text-[var(--md-on-surface-variant)] mt-0.5">{label}</div>
+export const MetricCard: React.FC<{ value: string; label: string; hint?: string }> = ({ value, label, hint }) => (
+  <div className="min-w-0 rounded-2xl bg-[var(--md-surface-container-lowest)] dark:bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/55 p-4">
+    <div className="text-xs font-medium text-[var(--md-on-surface-variant)] truncate">{label}</div>
+    <div className="mt-1 text-2xl font-semibold text-[var(--md-on-surface)] tabular-nums leading-tight">{value}</div>
+    {hint && <div className="mt-1 text-xs text-[var(--md-on-surface-variant)] truncate">{hint}</div>}
   </div>
 );
 
@@ -302,10 +412,10 @@ export const FilterButton: React.FC<{
     type="button"
     disabled={disabled}
     onClick={onClick}
-    className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 disabled:opacity-45 ${
+    className={`inline-flex items-center gap-1.5 px-3 h-9 rounded-lg text-xs border transition-colors whitespace-nowrap shrink-0 disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-[var(--md-primary)] ${
       selected
-        ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] border-transparent'
-        : 'bg-transparent text-[var(--md-on-surface-variant)] border-[var(--md-outline-variant)] hover:bg-[var(--md-surface-container)]'
+        ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] border-transparent font-semibold'
+        : 'bg-[var(--md-surface-container-lowest)] dark:bg-[var(--md-surface-container)] text-[var(--md-on-surface-variant)] border-[var(--md-outline-variant)]/70 hover:bg-[var(--md-surface-container)] hover:text-[var(--md-on-surface)] font-medium'
     }`}
   >
     {children}
@@ -325,7 +435,7 @@ export const AppSwitch: React.FC<{
     aria-label={ariaLabel}
     disabled={disabled}
     onClick={() => onChange(!checked)}
-    className={`relative inline-flex items-center w-12 h-7 rounded-full border-2 transition-colors shrink-0 disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-[var(--md-primary)] ${
+    className={`relative inline-flex items-center w-11 h-6 rounded-full border-2 transition-colors shrink-0 disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-[var(--md-primary)] ${
       checked
         ? 'bg-[var(--md-primary)] border-[var(--md-primary)]'
         : 'bg-[var(--md-surface-container-highest)] border-[var(--md-outline)]'
@@ -334,8 +444,8 @@ export const AppSwitch: React.FC<{
     <span
       className={`inline-block rounded-full transition-transform duration-150 ${
         checked
-          ? 'w-5 h-5 translate-x-5.5 bg-[var(--md-on-primary)]'
-          : 'w-4 h-4 translate-x-1 bg-[var(--md-outline)]'
+          ? 'w-4 h-4 translate-x-5 bg-[var(--md-on-primary)]'
+          : 'w-3.5 h-3.5 translate-x-0.5 bg-[var(--md-outline)]'
       }`}
     />
   </button>
@@ -349,7 +459,7 @@ export const Snackbar: React.FC<{
 }> = ({ message, actionLabel, onAction, onDismiss }) => {
   if (!message) return null;
   return (
-    <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[60] max-w-[92vw] w-fit min-w-[260px] flex items-center gap-3 px-4 py-3 rounded-xl bg-[#2D322D] text-[#EEF2EB] dark:bg-[#DEE4E0] dark:text-[#1C211E] shadow-lg text-sm">
+    <div className="fixed bottom-24 lg:bottom-6 left-1/2 lg:left-[calc(50%+124px)] -translate-x-1/2 z-[60] max-w-[92vw] w-fit min-w-[260px] flex items-center gap-3 px-4 py-3 rounded-xl bg-[#242925] text-[#F1F5F0] dark:bg-[#E2E8E3] dark:text-[#181C19] shadow-lg text-sm">
       <span className="flex-1">{message}</span>
       {actionLabel && onAction && (
         <button
@@ -385,7 +495,7 @@ export const RadioRow: React.FC<{
     aria-checked={selected}
     disabled={disabled}
     onClick={onClick}
-    className={`w-full text-left flex items-center gap-3 px-5 py-3.5 transition-colors disabled:opacity-50 ${
+    className={`w-full text-left flex items-center gap-3 px-5 py-3 transition-colors disabled:opacity-50 ${
       selected
         ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
         : 'hover:bg-[var(--md-surface-container)] text-[var(--md-on-surface)]'

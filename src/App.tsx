@@ -1,14 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BarChart3,
   CalendarCheck,
   CalendarDays,
   ChevronRight,
   ClipboardCheck,
   FileDown,
   Home,
+  Moon,
   MoreHorizontal,
   Settings,
+  Sun,
   Users,
   WifiOff,
   X,
@@ -38,6 +39,7 @@ import {
   navigationDestinations,
   navigationSelected,
   personEligible,
+  roleLabel,
   shiftMonth,
   uiPageTitle,
 } from './utils';
@@ -45,11 +47,9 @@ import { Avatar, BrandMark, ModalDialog, Snackbar } from './components/Ui';
 import { LoadingSplashScreen, LoginScreen, WorkspaceModeScreen } from './components/AuthScreens';
 import { HomeScreen } from './components/HomeScreen';
 import { ScheduleCalendarScreen } from './components/ScheduleCalendarScreen';
-import { AssignmentPickerModal, ManageScheduleScreen } from './components/ManageScheduleScreen';
+import { AssignmentPickerModal, BatchAssignmentUpdate, ManageScheduleScreen } from './components/ManageScheduleScreen';
 import { PeopleScreen } from './components/PeopleScreen';
-import { TaskReviewScreen } from './components/TaskReviewScreen';
-import { TopPerformersScreen } from './components/TopPerformersScreen';
-import { ReportsScreen } from './components/ReportsScreen';
+import { ReviewHubTab, TaskReviewScreen } from './components/TaskReviewScreen';
 import { ExportScreen } from './components/ExportScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 import { ProfileDialog } from './components/ProfileDialog';
@@ -150,6 +150,7 @@ export function App() {
   const [showSplash, setShowSplash] = useState(true);
   const [user, setUser] = useState<UserInfo | null>(null);
   const [page, setPage] = useState<AppPage>('Home');
+  const [reviewHubTab, setReviewHubTab] = useState<ReviewHubTab>('review');
   const [month, setMonth] = useState<string>(() => currentMonthKey());
   const [data, setData] = useState<ScheduleData | null>(null);
   const [dataMonth, setDataMonth] = useState<string | null>(null);
@@ -170,6 +171,7 @@ export function App() {
   const [assignmentTarget, setAssignmentTarget] = useState<[Meeting, Slot, ScheduleData] | null>(null);
   const [calendarRequestedDate, setCalendarRequestedDate] = useState<string | null>(null);
   const [calendarShouldOpenDate, setCalendarShouldOpenDate] = useState(false);
+  const [manageDepartmentFilter, setManageDepartmentFilter] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; actionLabel?: string; onAction?: () => void } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -185,6 +187,11 @@ export function App() {
     (target: string): boolean => localMode || accountCanOpenPage(user, target),
     [localMode, user]
   );
+
+  const canOpenReviewTab = Boolean(user && (user.role === 'admin' || user.role === 'assistant') && canOpenPage('Task Review'));
+  const canOpenCoverageTab = canOpenPage('Reports');
+  const canOpenPerformersTab = Boolean(user && (user.role === 'admin' || user.role === 'assistant'));
+  const canOpenReviewHub = canOpenReviewTab || canOpenCoverageTab || canOpenPerformersTab;
 
   const refreshLocalPhotos = useCallback((people: Person[]) => {
     const store = localStoreRef.current!;
@@ -237,7 +244,6 @@ export function App() {
     [month, prefs.mode, refreshLocalPhotos, updatePrefs]
   );
 
-  // Initial startup
   useEffect(() => {
     let active = true;
     const init = async () => {
@@ -410,6 +416,34 @@ export function App() {
     }
   };
 
+  const handleBatchAssign = async (updates: BatchAssignmentUpdate[], successLabel: string) => {
+    if (updates.length === 0) return;
+    if (localMode) {
+      for (const u of updates) {
+        localStoreRef.current!.saveAssignment(u.meeting, u.slot, u.person);
+      }
+    } else {
+      for (const u of updates) {
+        await apiRef.current!.assign(u.meeting, u.slot, u.person);
+      }
+    }
+    await loadSchedule(month);
+
+    showToast(successLabel, 'Undo', async () => {
+      if (localMode) {
+        for (const u of updates) {
+          localStoreRef.current!.saveAssignment(u.meeting, u.slot, u.previousPerson);
+        }
+      } else {
+        for (const u of updates) {
+          await apiRef.current!.assign(u.meeting, u.slot, u.previousPerson);
+        }
+      }
+      await loadSchedule(month);
+      showToast(`Reverted ${updates.length} assignment${updates.length === 1 ? '' : 's'}.`);
+    });
+  };
+
   const handleReview = async (
     meeting: Meeting,
     slot: Slot,
@@ -465,6 +499,70 @@ export function App() {
     [canOpenPage, dataMonth, loadSchedule, showToast]
   );
 
+  const openPage = useCallback(
+    (target: AppPage) => {
+      if (target === 'Reports') {
+        if (!canOpenCoverageTab) {
+          showToast('This page is not available for your account.');
+          return;
+        }
+        setMoreOpen(false);
+        setReviewHubTab('coverage');
+        setPage('Task Review');
+        return;
+      }
+      if (target === 'Top Performers') {
+        if (!canOpenPerformersTab) {
+          showToast('This page is not available for your account.');
+          return;
+        }
+        setMoreOpen(false);
+        setReviewHubTab('performers');
+        setPage('Task Review');
+        return;
+      }
+      if (target === 'Task Review') {
+        if (!canOpenReviewHub) {
+          showToast('This page is not available for your account.');
+          return;
+        }
+        setMoreOpen(false);
+        setReviewHubTab(canOpenReviewTab ? 'review' : canOpenCoverageTab ? 'coverage' : 'performers');
+        setPage('Task Review');
+        return;
+      }
+      if (!canOpenPage(target)) {
+        showToast('This page is not available for your account.');
+        return;
+      }
+      setMoreOpen(false);
+      if (target === 'Schedule Calendar') {
+        handleOpenCalendar(null);
+        return;
+      }
+      setPage(target);
+      if (target === 'Settings & Accounts' && user?.role === 'admin' && !localMode) {
+        setAccountsLoading(true);
+        apiRef.current!
+          .loadUsers()
+          .then(setUsers)
+          .catch(() => {})
+          .finally(() => setAccountsLoading(false));
+      }
+    },
+    [
+      canOpenCoverageTab,
+      canOpenPage,
+      canOpenPerformersTab,
+      canOpenReviewHub,
+      canOpenReviewTab,
+      handleOpenCalendar,
+      localMode,
+      showToast,
+      user?.role,
+    ]
+  );
+
   const handleBackup = () => {
     const json = localStoreRef.current!.exportBackup();
     const blob = new Blob([json], { type: 'application/octet-stream' });
@@ -500,11 +598,11 @@ export function App() {
   }, [assignmentTarget]);
 
   const navIcon = (name: 'home' | 'calendar' | 'manage' | 'export' | 'more') => {
-    if (name === 'home') return <Home className="w-5 h-5" />;
-    if (name === 'calendar') return <CalendarDays className="w-5 h-5" />;
-    if (name === 'manage') return <CalendarCheck className="w-5 h-5" />;
-    if (name === 'export') return <FileDown className="w-5 h-5" />;
-    return <MoreHorizontal className="w-5 h-5" />;
+    if (name === 'home') return <Home className="w-5 h-5" strokeWidth={1.75} />;
+    if (name === 'calendar') return <CalendarDays className="w-5 h-5" strokeWidth={1.75} />;
+    if (name === 'manage') return <CalendarCheck className="w-5 h-5" strokeWidth={1.75} />;
+    if (name === 'export') return <FileDown className="w-5 h-5" strokeWidth={1.75} />;
+    return <MoreHorizontal className="w-5 h-5" strokeWidth={1.75} />;
   };
 
   if (showSplash) return <LoadingSplashScreen />;
@@ -537,251 +635,427 @@ export function App() {
 
   const headerTitle = page === 'Home' ? data?.settings.name || 'JW Task Scheduler' : uiPageTitle(page);
 
-  const rawMoreTools: Array<{ page: AppPage; icon: React.ReactNode }> = [
-    { page: 'People Directory', icon: <Users className="w-5 h-5" /> },
-    { page: 'Reports', icon: <BarChart3 className="w-5 h-5" /> },
-  ];
-  if (user.role === 'admin' || user.role === 'assistant') {
-    rawMoreTools.push({ page: 'Task Review', icon: <ClipboardCheck className="w-5 h-5" /> });
+  // Streamlined 7-item desktop sidebar (merged Reports & Top Performers into Task Review)
+  const sidebarPrimary: Array<{ page: AppPage; label: string; icon: React.ReactNode }> = [];
+  if (canOpenPage('Home')) {
+    sidebarPrimary.push({ page: 'Home', label: 'Home', icon: <Home className="w-[18px] h-[18px]" strokeWidth={1.75} /> });
   }
-  rawMoreTools.push({ page: 'Settings & Accounts', icon: <Settings className="w-5 h-5" /> });
-  const moreTools = rawMoreTools.filter((item) => canOpenPage(item.page));
+  if (canOpenPage('Schedule Calendar')) {
+    sidebarPrimary.push({ page: 'Schedule Calendar', label: 'Calendar', icon: <CalendarDays className="w-[18px] h-[18px]" strokeWidth={1.75} /> });
+  }
+  if (canOpenPage('Manage Schedule')) {
+    sidebarPrimary.push({ page: 'Manage Schedule', label: 'Manage', icon: <CalendarCheck className="w-[18px] h-[18px]" strokeWidth={1.75} /> });
+  }
+  if (canOpenPage('People Directory')) {
+    sidebarPrimary.push({ page: 'People Directory', label: 'People', icon: <Users className="w-[18px] h-[18px]" strokeWidth={1.75} /> });
+  }
+
+  const sidebarSecondary: Array<{ page: AppPage; label: string; icon: React.ReactNode }> = [];
+  if (canOpenReviewHub) {
+    sidebarSecondary.push({ page: 'Task Review', label: 'Task Review', icon: <ClipboardCheck className="w-[18px] h-[18px]" strokeWidth={1.75} /> });
+  }
+  if (canOpenPage('Export Studio')) {
+    sidebarSecondary.push({ page: 'Export Studio', label: 'Export Studio', icon: <FileDown className="w-[18px] h-[18px]" strokeWidth={1.75} /> });
+  }
+
+  const rawMoreTools: Array<{ page: AppPage; icon: React.ReactNode }> = [
+    { page: 'People Directory', icon: <Users className="w-5 h-5" strokeWidth={1.75} /> },
+  ];
+  if (canOpenReviewHub) {
+    rawMoreTools.push({ page: 'Task Review', icon: <ClipboardCheck className="w-5 h-5" strokeWidth={1.75} /> });
+  }
+  rawMoreTools.push({ page: 'Settings & Accounts', icon: <Settings className="w-5 h-5" strokeWidth={1.75} /> });
+  const moreTools = rawMoreTools.filter((item) => item.page === 'Task Review' || canOpenPage(item.page));
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--md-background)] text-[var(--md-on-background)]">
-      {/* Top App Bar */}
-      <header className="sticky top-0 z-30 bg-[var(--md-background)]/95 backdrop-blur-sm">
-        <div className="max-w-[840px] mx-auto px-4 h-16 flex items-center gap-3">
-          <BrandMark size={32} />
-          <h1 className="text-base font-semibold text-[var(--md-on-surface)] truncate flex-1">{headerTitle}</h1>
+    <div className="min-h-screen flex bg-[var(--md-background)] text-[var(--md-on-background)]">
+      {/* Desktop Left Sidebar */}
+      <aside
+        aria-label="Workspace navigation"
+        className="hidden lg:flex lg:flex-col lg:w-[248px] shrink-0 sticky top-0 h-screen bg-[var(--md-surface-container-lowest)] dark:bg-[var(--md-surface-container)] border-r border-[var(--md-outline-variant)]/55"
+      >
+        <div className="h-16 px-5 flex items-center gap-3 border-b border-[var(--md-outline-variant)]/45">
+          <BrandMark size={30} />
+          <span className="text-[15px] font-semibold text-[var(--md-on-surface)] truncate">
+            {data?.settings.name || 'JW Task Scheduler'}
+          </span>
         </div>
+
+        <nav className="flex-1 overflow-y-auto px-3 py-4 flex flex-col gap-5">
+          <div className="flex flex-col gap-0.5">
+            {sidebarPrimary.map((item) => {
+              const active = page === item.page;
+              return (
+                <button
+                  key={item.page}
+                  type="button"
+                  onClick={() => openPage(item.page)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`w-full flex items-center gap-3 px-3 h-10 rounded-lg text-sm transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--md-primary)] ${
+                    active
+                      ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] font-semibold'
+                      : 'text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container)] dark:hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)] font-medium'
+                  }`}
+                >
+                  <span className="shrink-0">{item.icon}</span>
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {sidebarSecondary.length > 0 && (
+            <div className="flex flex-col gap-0.5 pt-3 border-t border-[var(--md-outline-variant)]/45">
+              {sidebarSecondary.map((item) => {
+                const active = page === item.page;
+                return (
+                  <button
+                    key={item.page}
+                    type="button"
+                    onClick={() => openPage(item.page)}
+                    aria-current={active ? 'page' : undefined}
+                    className={`w-full flex items-center gap-3 px-3 h-10 rounded-lg text-sm transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--md-primary)] ${
+                      active
+                        ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] font-semibold'
+                        : 'text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container)] dark:hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)] font-medium'
+                    }`}
+                  >
+                    <span className="shrink-0">{item.icon}</span>
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {canOpenPage('Settings & Accounts') && (
+            <div className="flex flex-col gap-0.5 pt-3 border-t border-[var(--md-outline-variant)]/45">
+              <button
+                type="button"
+                onClick={() => openPage('Settings & Accounts')}
+                aria-current={page === 'Settings & Accounts' ? 'page' : undefined}
+                className={`w-full flex items-center gap-3 px-3 h-10 rounded-lg text-sm transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[var(--md-primary)] ${
+                  page === 'Settings & Accounts'
+                    ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] font-semibold'
+                    : 'text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container)] dark:hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)] font-medium'
+                }`}
+              >
+                <Settings className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} />
+                <span className="truncate">Settings</span>
+              </button>
+            </div>
+          )}
+        </nav>
+
+        <div className="p-3 border-t border-[var(--md-outline-variant)]/45 flex flex-col gap-1">
+          <button
+            type="button"
+            onClick={() => updatePrefs({ themeMode: isDark ? 'light' : 'dark' })}
+            className="w-full flex items-center gap-3 px-3 h-9 rounded-lg text-xs font-medium text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container)] dark:hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)] transition-colors"
+          >
+            {isDark ? (
+              <Sun className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+            ) : (
+              <Moon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+            )}
+            <span>{isDark ? 'Light theme' : 'Dark theme'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setProfileOpen(true)}
+            className="w-full text-left flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-[var(--md-surface-container)] dark:hover:bg-[var(--md-surface-container-high)] transition-colors"
+          >
+            <Avatar name={user.displayName} size={34} photo={avatar} />
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-semibold text-[var(--md-on-surface)] truncate">{user.displayName}</div>
+              <div className="text-xs text-[var(--md-on-surface-variant)] truncate">
+                {roleLabel(user.role)} · {localMode ? 'Local' : 'Shared'}
+              </div>
+            </div>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Column */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Compact Mobile Top App Bar */}
+        <header className="lg:hidden sticky top-0 z-30 bg-[var(--md-background)]/95 backdrop-blur-sm border-b border-[var(--md-outline-variant)]/40">
+          <div className="px-4 h-14 flex items-center gap-3">
+            <BrandMark size={28} />
+            <h1 className="text-base font-semibold text-[var(--md-on-surface)] truncate flex-1">{headerTitle}</h1>
+            <button
+              type="button"
+              onClick={() => updatePrefs({ themeMode: isDark ? 'light' : 'dark' })}
+              aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+              className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-high)]"
+            >
+              {isDark ? (
+                <Sun className="w-[18px] h-[18px]" strokeWidth={1.75} />
+              ) : (
+                <Moon className="w-[18px] h-[18px]" strokeWidth={1.75} />
+              )}
+            </button>
+          </div>
+          {loading && (
+            <div className="w-full h-0.5 bg-[var(--md-surface-container-highest)] overflow-hidden">
+              <div className="h-full w-1/3 bg-[var(--md-primary)] animate-progress-slide" />
+            </div>
+          )}
+        </header>
+
+        {/* Desktop Subtle Loading Line */}
         {loading && (
-          <div className="w-full h-0.5 bg-[var(--md-surface-container-highest)] overflow-hidden">
-            <div className="h-full w-1/3 bg-[var(--md-primary)] animate-pulse" />
+          <div className="hidden lg:block sticky top-0 z-30 w-full h-0.5 bg-[var(--md-surface-container-highest)] overflow-hidden">
+            <div className="h-full w-1/3 bg-[var(--md-primary)] animate-progress-slide" />
           </div>
         )}
-      </header>
 
-      {/* Offline Banner (shared mode only) */}
-      {!localMode && !online && (
-        <div className="max-w-[840px] w-full mx-auto px-4 pt-2">
-          <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)] text-xs">
-            <WifiOff className="w-4 h-4 shrink-0" />
-            <span>
-              {data && dataMonth === month
-                ? 'Offline · Showing cached schedule'
-                : 'Offline · Connect to refresh your schedule'}
-            </span>
+        {/* Offline Banner (shared mode only) */}
+        {!localMode && !online && (
+          <div className="max-w-[1180px] w-full mx-auto px-4 lg:px-8 pt-3">
+            <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)] text-xs">
+              <WifiOff className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+              <span>
+                {data && dataMonth === month
+                  ? 'Offline · Showing cached schedule'
+                  : 'Offline · Connect to refresh your schedule'}
+              </span>
+            </div>
           </div>
-        </div>
-      )}
-
-      {/* Main Content */}
-      <main className="flex-1 max-w-[840px] w-full mx-auto flex flex-col pb-24">
-        {page === 'Home' && (
-          <HomeScreen
-            data={data}
-            dataMatchesMonth={dataMonth === month}
-            month={month}
-            user={user}
-            taskReviews={taskReviews}
-            loading={loading}
-            error={error}
-            localMode={localMode}
-            online={online}
-            workspaceSyncFailed={workspaceSyncFailed}
-            canOpen={canOpenPage}
-            onRetry={() => loadSchedule(month)}
-            onGo={(dest) => {
-              if (canOpenPage(dest)) setPage(dest);
-              else showToast('This page is not available for your account.');
-            }}
-            onOpenCalendar={handleOpenCalendar}
-          />
         )}
 
-        {page === 'Schedule Calendar' && (
-          <ScheduleCalendarScreen
-            month={month}
-            data={data}
-            dataMonth={dataMonth}
-            loading={loading}
-            error={error}
-            requestedDate={calendarRequestedDate}
-            shouldOpenDate={calendarShouldOpenDate}
-            onConsumeRequestedDate={() => {
-              setCalendarRequestedDate(null);
-              setCalendarShouldOpenDate(false);
-            }}
-            onMonthSelected={(next) => {
-              setMonth(next);
-              loadSchedule(next);
-            }}
-            onRetry={() => loadSchedule(month)}
-          />
-        )}
+        {/* Main Content Area */}
+        <main className="flex-1 max-w-[1180px] w-full mx-auto flex flex-col px-4 lg:px-8 py-4 lg:py-7 pb-24 lg:pb-10">
+          {page === 'Home' && (
+            <HomeScreen
+              data={data}
+              dataMatchesMonth={dataMonth === month}
+              month={month}
+              user={user}
+              workspaceConfig={workspaceConfig}
+              taskReviews={taskReviews}
+              loading={loading}
+              error={error}
+              localMode={localMode}
+              online={online}
+              workspaceSyncFailed={workspaceSyncFailed}
+              canOpen={canOpenPage}
+              onRetry={() => loadSchedule(month)}
+              onGo={openPage}
+              onOpenCalendar={handleOpenCalendar}
+            />
+          )}
 
-        {page === 'Manage Schedule' && (
-          <ManageScheduleScreen
-            initialMonth={month}
-            user={user}
-            workspaceConfig={workspaceConfig}
-            currentData={data}
-            currentMonth={dataMonth}
-            loadMonthForExport={loadMonthForExport}
-            onAssign={(meeting, slot, sched) => setAssignmentTarget([meeting, slot, sched])}
-          />
-        )}
+          {page === 'Schedule Calendar' && (
+            <ScheduleCalendarScreen
+              month={month}
+              data={data}
+              dataMonth={dataMonth}
+              loading={loading}
+              error={error}
+              requestedDate={calendarRequestedDate}
+              shouldOpenDate={calendarShouldOpenDate}
+              onConsumeRequestedDate={() => {
+                setCalendarRequestedDate(null);
+                setCalendarShouldOpenDate(false);
+              }}
+              onMonthSelected={(next) => {
+                setMonth(next);
+                loadSchedule(next);
+              }}
+              onRetry={() => loadSchedule(month)}
+            />
+          )}
 
-        {page === 'People Directory' && (
-          <PeopleScreen
-            user={user}
-            data={data}
-            dataMatchesMonth={dataMonth === month}
-            workspaceConfig={workspaceConfig}
-            loading={loading}
-            error={error}
-            personPhotos={personPhotos}
-            historyReviews={allTaskReviews ?? taskReviews}
-            onLoadAllReviews={async () => {
-              await loadAllTaskReviews(false);
-            }}
-            onRetry={() => loadSchedule(month)}
-            onSavePerson={async (person) => {
-              if (localMode) localStoreRef.current!.savePerson(person);
-              else if (!person.id) await apiRef.current!.createPerson(person);
-              else await apiRef.current!.updatePerson(person);
-              await loadSchedule(month);
-            }}
-            onDeletePerson={async (id) => {
-              if (localMode) localStoreRef.current!.deletePerson(id);
-              else await apiRef.current!.deletePerson(id);
-              await loadSchedule(month);
-            }}
-            onSavePersonPhoto={async (id, dataUrl) => {
-              if (localMode) {
-                localStoreRef.current!.savePhoto(`person:${id}`, dataUrl);
-                const existing = data?.people.find((p) => p.id === id);
-                if (existing) {
-                  localStoreRef.current!.savePerson({ ...existing, avatarUpdatedAt: String(Date.now()) });
+          {page === 'Manage Schedule' && (
+            <ManageScheduleScreen
+              initialMonth={month}
+              initialDepartment={manageDepartmentFilter}
+              onConsumeInitialDepartment={() => setManageDepartmentFilter(null)}
+              user={user}
+              workspaceConfig={workspaceConfig}
+              currentData={data}
+              currentMonth={dataMonth}
+              loadMonthForExport={loadMonthForExport}
+              onAssign={(meeting, slot, sched) => setAssignmentTarget([meeting, slot, sched])}
+              onBatchAssign={handleBatchAssign}
+              onShowToast={(msg) => showToast(msg)}
+            />
+          )}
+
+          {page === 'People Directory' && (
+            <PeopleScreen
+              user={user}
+              data={data}
+              dataMatchesMonth={dataMonth === month}
+              workspaceConfig={workspaceConfig}
+              loading={loading}
+              error={error}
+              personPhotos={personPhotos}
+              historyReviews={allTaskReviews ?? taskReviews}
+              onLoadAllReviews={async () => {
+                await loadAllTaskReviews(false);
+              }}
+              onRetry={() => loadSchedule(month)}
+              onSavePerson={async (person) => {
+                if (localMode) localStoreRef.current!.savePerson(person);
+                else if (!person.id) await apiRef.current!.createPerson(person);
+                else await apiRef.current!.updatePerson(person);
+                await loadSchedule(month);
+              }}
+              onDeletePerson={async (id) => {
+                const deleted = data?.people.find((p) => p.id === id) ?? null;
+                const deletedPhoto = localMode ? localStoreRef.current!.getPhoto(`person:${id}`) : null;
+                if (localMode) localStoreRef.current!.deletePerson(id);
+                else await apiRef.current!.deletePerson(id);
+                await loadSchedule(month);
+
+                if (deleted) {
+                  showToast(`Deleted ${deleted.name}.`, 'Undo', async () => {
+                    if (localMode) {
+                      localStoreRef.current!.savePerson(deleted);
+                      if (deletedPhoto) localStoreRef.current!.savePhoto(`person:${deleted.id}`, deletedPhoto);
+                    } else {
+                      await apiRef.current!.createPerson({ ...deleted, id: '' });
+                    }
+                    await loadSchedule(month);
+                    showToast(`Restored ${deleted.name}.`);
+                  });
+                } else {
+                  showToast('Person deleted.');
                 }
-                setPersonPhotos((prev) => ({ ...prev, [id]: dataUrl }));
-              }
-            }}
-            onRemovePersonPhoto={async (id) => {
-              if (localMode) {
-                localStoreRef.current!.removePhoto(`person:${id}`);
-                setPersonPhotos((prev) => {
-                  const next = { ...prev };
-                  delete next[id];
-                  return next;
-                });
-              }
-            }}
-          />
-        )}
+              }}
+              onSavePersonPhoto={async (id, dataUrl) => {
+                if (localMode) {
+                  localStoreRef.current!.savePhoto(`person:${id}`, dataUrl);
+                  const existing = data?.people.find((p) => p.id === id);
+                  if (existing) {
+                    localStoreRef.current!.savePerson({ ...existing, avatarUpdatedAt: String(Date.now()) });
+                  }
+                  setPersonPhotos((prev) => ({ ...prev, [id]: dataUrl }));
+                }
+              }}
+              onRemovePersonPhoto={async (id) => {
+                if (localMode) {
+                  localStoreRef.current!.removePhoto(`person:${id}`);
+                  setPersonPhotos((prev) => {
+                    const next = { ...prev };
+                    delete next[id];
+                    return next;
+                  });
+                }
+              }}
+            />
+          )}
 
-        {page === 'Reports' && <ReportsScreen data={data} workspaceConfig={workspaceConfig} />}
+          {page === 'Task Review' && (
+            <TaskReviewScreen
+              user={user}
+              data={data}
+              month={month}
+              workspaceConfig={workspaceConfig}
+              personPhotos={personPhotos}
+              historyReviews={allTaskReviews ?? []}
+              initialTab={reviewHubTab}
+              canOpenReview={canOpenReviewTab}
+              canOpenCoverage={canOpenCoverageTab}
+              canOpenPerformers={canOpenPerformersTab}
+              canManage={user.role !== 'viewer' && canOpenPage('Manage Schedule')}
+              loadReviewRange={loadReviewRange}
+              loadAllReviews={loadAllTaskReviews}
+              onMonthSelected={(next) => {
+                setMonth(next);
+                loadSchedule(next);
+              }}
+              onReview={handleReview}
+              onGoManage={(deptId) => {
+                setManageDepartmentFilter(deptId ?? null);
+                openPage('Manage Schedule');
+              }}
+              onGoSettings={() => openPage('Settings & Accounts')}
+            />
+          )}
 
-        {page === 'Task Review' && (
-          <TaskReviewScreen
-            data={data}
-            personPhotos={personPhotos}
-            loadReviewRange={loadReviewRange}
-            onViewTopPerformers={() => setPage('Top Performers')}
-            onReview={handleReview}
-          />
-        )}
+          {page === 'Export Studio' && (
+            <ExportScreen
+              initialMonth={month}
+              workspaceConfig={workspaceConfig}
+              currentData={data}
+              currentMonth={dataMonth}
+              loadMonthForExport={loadMonthForExport}
+            />
+          )}
 
-        {page === 'Top Performers' && (
-          <TopPerformersScreen
-            user={user}
-            data={data}
-            historyReviews={allTaskReviews ?? []}
-            personPhotos={personPhotos}
-            loadAllReviews={loadAllTaskReviews}
-            onGoTaskReview={() => setPage('Task Review')}
-          />
-        )}
-
-        {page === 'Export Studio' && (
-          <ExportScreen
-            initialMonth={month}
-            workspaceConfig={workspaceConfig}
-            currentData={data}
-            currentMonth={dataMonth}
-            loadMonthForExport={loadMonthForExport}
-          />
-        )}
-
-        {page === 'Settings & Accounts' && (
-          <SettingsScreen
-            user={user}
-            data={data}
-            localMode={localMode}
-            online={online}
-            lastSyncedAt={prefs.lastSyncedAt}
-            workspaceConfig={workspaceConfig}
-            themeMode={prefs.themeMode}
-            colorPalette={prefs.colorPalette}
-            fontScale={prefs.fontScale}
-            users={users}
-            accountsLoading={accountsLoading}
-            accountPhotos={accountPhotos}
-            onThemeMode={(mode) => updatePrefs({ themeMode: mode })}
-            onColorPalette={(palette) => updatePrefs({ colorPalette: palette })}
-            onFontScale={(scale) => updatePrefs({ fontScale: scale })}
-            onSaveWorkspaceSettings={async (settings: WorkspaceSettings) => {
-              if (localMode) localStoreRef.current!.saveSettings(settings);
-              else await apiRef.current!.saveWorkspace(settings);
-              await loadSchedule(month);
-            }}
-            onSaveWorkspaceConfig={async (cfg) => {
-              if (localMode) localStoreRef.current!.saveConfig(cfg);
-              else await apiRef.current!.saveWorkspaceConfig(cfg);
-              setWorkspaceConfig(cfg);
-              await loadSchedule(month);
-            }}
-            onBackup={handleBackup}
-            onRestore={handleRestore}
-            onLoadUsers={async () => {
-              if (localMode) return;
-              setAccountsLoading(true);
-              try {
+          {page === 'Settings & Accounts' && (
+            <SettingsScreen
+              user={user}
+              data={data}
+              localMode={localMode}
+              online={online}
+              lastSyncedAt={prefs.lastSyncedAt}
+              workspaceConfig={workspaceConfig}
+              themeMode={prefs.themeMode}
+              colorPalette={prefs.colorPalette}
+              fontScale={prefs.fontScale}
+              users={users}
+              accountsLoading={accountsLoading}
+              accountPhotos={accountPhotos}
+              onThemeMode={(mode) => updatePrefs({ themeMode: mode })}
+              onColorPalette={(palette) => updatePrefs({ colorPalette: palette })}
+              onFontScale={(scale) => updatePrefs({ fontScale: scale })}
+              onSaveWorkspaceSettings={async (settings: WorkspaceSettings) => {
+                if (localMode) localStoreRef.current!.saveSettings(settings);
+                else await apiRef.current!.saveWorkspace(settings);
+                await loadSchedule(month);
+              }}
+              onSaveWorkspaceConfig={async (cfg) => {
+                if (localMode) localStoreRef.current!.saveConfig(cfg);
+                else await apiRef.current!.saveWorkspaceConfig(cfg);
+                setWorkspaceConfig(cfg);
+                await loadSchedule(month);
+              }}
+              onBackup={handleBackup}
+              onRestore={handleRestore}
+              onLoadUsers={async () => {
+                if (localMode) return;
+                setAccountsLoading(true);
+                try {
+                  setUsers(await apiRef.current!.loadUsers());
+                } catch (err) {
+                  showToast(err instanceof Error ? err.message : 'Could not load accounts.');
+                } finally {
+                  setAccountsLoading(false);
+                }
+              }}
+              onSetUserRole={async (account, role) => {
+                await apiRef.current!.setUserRole(account, role);
                 setUsers(await apiRef.current!.loadUsers());
-              } catch (err) {
-                showToast(err instanceof Error ? err.message : 'Could not load accounts.');
-              } finally {
-                setAccountsLoading(false);
-              }
-            }}
-            onSetUserRole={async (account, role) => {
-              await apiRef.current!.setUserRole(account, role);
-              setUsers(await apiRef.current!.loadUsers());
-            }}
-            onSetUserActive={async (account, active) => {
-              await apiRef.current!.setUserActive(account, active);
-              setUsers(await apiRef.current!.loadUsers());
-            }}
-            onSavePageAccess={async (account, pages) => {
-              await apiRef.current!.savePageAccess(account, pages);
-              setUsers(await apiRef.current!.loadUsers());
-            }}
-            onDeleteUser={async (account) => {
-              await apiRef.current!.deleteUser(account);
-              setUsers(await apiRef.current!.loadUsers());
-            }}
-            onShowToast={(msg) => showToast(msg)}
-          />
-        )}
-      </main>
+              }}
+              onSetUserActive={async (account, active) => {
+                await apiRef.current!.setUserActive(account, active);
+                setUsers(await apiRef.current!.loadUsers());
+              }}
+              onSavePageAccess={async (account, pages) => {
+                await apiRef.current!.savePageAccess(account, pages);
+                setUsers(await apiRef.current!.loadUsers());
+              }}
+              onDeleteUser={async (account) => {
+                await apiRef.current!.deleteUser(account);
+                setUsers(await apiRef.current!.loadUsers());
+              }}
+              onShowToast={(msg) => showToast(msg)}
+            />
+          )}
+        </main>
+      </div>
 
-      {/* Floating Bottom Navigation Bar */}
+      {/* Mobile Floating Bottom Navigation Bar */}
       <nav
         aria-label="Primary navigation"
-        className="fixed bottom-0 inset-x-0 z-30 px-3 pb-2.5 pt-1 pointer-events-none flex justify-center"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 px-3 pb-2 pt-1 pointer-events-none flex justify-center"
       >
-        <div className="pointer-events-auto w-full max-w-[600px] rounded-[24px] bg-[var(--md-surface-container-high)]/95 backdrop-blur-md px-1.5 py-1.5 flex items-center shadow-sm border border-[var(--md-outline-variant)]/40">
+        <div className="pointer-events-auto w-full max-w-[540px] rounded-2xl bg-[var(--md-surface-container-lowest)]/95 dark:bg-[var(--md-surface-container-high)]/95 backdrop-blur-md px-1.5 py-1 flex items-center shadow-md border border-[var(--md-outline-variant)]/55">
           {navItems.map((item) => {
             const selected = navigationSelected(item.page, page, moreOpen);
             return (
@@ -792,16 +1066,14 @@ export function App() {
                   if (item.page === 'More') {
                     setMoreOpen(true);
                   } else if (canOpenPage(item.page)) {
-                    setMoreOpen(false);
-                    if (item.page === 'Schedule Calendar') handleOpenCalendar(null);
-                    else setPage(item.page as AppPage);
+                    openPage(item.page as AppPage);
                   }
                 }}
                 aria-current={selected ? 'page' : undefined}
-                className="flex-1 flex flex-col items-center justify-center gap-1 min-h-[56px] px-1 py-1 rounded-2xl transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--md-primary)]"
+                className="flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[50px] px-1 py-1 rounded-xl transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--md-primary)]"
               >
                 <span
-                  className={`w-14 max-w-full h-8 rounded-full inline-flex items-center justify-center transition-colors ${
+                  className={`w-12 max-w-full h-7 rounded-lg inline-flex items-center justify-center transition-colors ${
                     selected
                       ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]'
                       : 'text-[var(--md-on-surface-variant)]'
@@ -822,60 +1094,49 @@ export function App() {
         </div>
       </nav>
 
-      {/* More Modal Sheet */}
-      <ModalDialog open={moreOpen} onClose={() => setMoreOpen(false)} maxWidth={440}>
-        <div className="p-5 flex flex-col gap-2 bg-[var(--md-surface)]">
+      {/* Mobile More Modal Sheet */}
+      <ModalDialog open={moreOpen} onClose={() => setMoreOpen(false)} maxWidth={420}>
+        <div className="p-5 flex flex-col gap-2">
           <div className="flex items-center justify-between pb-1">
-            <h2 className="text-2xl font-semibold text-[var(--md-on-surface)]">More</h2>
+            <h2 className="text-lg font-semibold text-[var(--md-on-surface)]">More</h2>
             <button
               type="button"
               onClick={() => setMoreOpen(false)}
               aria-label="Close"
-              className="p-1.5 rounded-full hover:bg-[var(--md-surface-container)] text-[var(--md-on-surface-variant)]"
+              className="p-1.5 rounded-lg hover:bg-[var(--md-surface-container)] text-[var(--md-on-surface-variant)]"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" strokeWidth={1.75} />
             </button>
           </div>
-          <div className="flex flex-col">
+          <div className="flex flex-col gap-0.5">
             {moreTools.map((tool) => (
               <button
                 key={tool.page}
                 type="button"
-                onClick={() => {
-                  setMoreOpen(false);
-                  setPage(tool.page);
-                  if (tool.page === 'Settings & Accounts' && user.role === 'admin' && !localMode) {
-                    setAccountsLoading(true);
-                    apiRef
-                      .current!.loadUsers()
-                      .then(setUsers)
-                      .catch(() => {})
-                      .finally(() => setAccountsLoading(false));
-                  }
-                }}
-                className="w-full text-left flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium text-[var(--md-primary)] hover:bg-[var(--md-secondary-container)]/50 transition-colors"
+                onClick={() => openPage(tool.page)}
+                className="w-full text-left flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium text-[var(--md-on-surface)] hover:bg-[var(--md-surface-container)] transition-colors"
               >
-                {tool.icon}
+                <span className="text-[var(--md-primary)]">{tool.icon}</span>
                 <span className="flex-1">{tool.page}</span>
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-4 h-4 text-[var(--md-on-surface-variant)]" strokeWidth={1.75} />
               </button>
             ))}
           </div>
-          <hr className="border-[var(--md-outline-variant)] my-1" />
+          <hr className="border-[var(--md-outline-variant)]/55 my-1" />
           <button
             type="button"
             onClick={() => {
               setMoreOpen(false);
               setProfileOpen(true);
             }}
-            className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-2xl hover:bg-[var(--md-surface-container)] transition-colors"
+            className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[var(--md-surface-container)] transition-colors"
           >
-            <Avatar name={user.displayName} size={40} photo={avatar} />
+            <Avatar name={user.displayName} size={38} photo={avatar} />
             <div className="flex-1 min-w-0">
               <div className="text-sm font-medium text-[var(--md-on-surface)]">Profile</div>
               <div className="text-xs text-[var(--md-on-surface-variant)] truncate">{user.displayName}</div>
             </div>
-            <ChevronRight className="w-4 h-4 text-[var(--md-on-surface-variant)]" />
+            <ChevronRight className="w-4 h-4 text-[var(--md-on-surface-variant)]" strokeWidth={1.75} />
           </button>
         </div>
       </ModalDialog>
@@ -929,8 +1190,9 @@ export function App() {
         message={toast?.message ?? null}
         actionLabel={toast?.actionLabel}
         onAction={() => {
-          toast?.onAction?.();
+          const action = toast?.onAction;
           setToast(null);
+          action?.();
         }}
         onDismiss={() => setToast(null)}
       />

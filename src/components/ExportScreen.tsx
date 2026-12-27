@@ -9,10 +9,11 @@ import {
   monthShortName,
   pad2,
   parseMonthKey,
+  slotIsAssigned,
   todayIso,
 } from '../utils';
 import { renderSchedulePosterDataUrl } from '../posterRenderer';
-import { ModalDialog, ProgressIndicator, StatePanel } from './Ui';
+import { Button, ModalDialog, PageIntro, ProgressIndicator, StatePanel } from './Ui';
 
 export const ExportScreen: React.FC<{
   initialMonth: string;
@@ -82,6 +83,12 @@ export const ExportScreen: React.FC<{
     [exportData, month, weekStartIso, weekEndIso]
   );
 
+  const totalSlots = useMemo(() => selectedMeetings.reduce((acc, m) => acc + m.slots.length, 0), [selectedMeetings]);
+  const filledSlots = useMemo(
+    () => selectedMeetings.reduce((acc, m) => acc + m.slots.filter(slotIsAssigned).length, 0),
+    [selectedMeetings]
+  );
+
   const period = formatDateRangeShort(chosenWeek[0], chosenWeek[1], true);
   const posterDepartments = useMemo<Array<[string, string]>>(() => {
     if (!workspaceConfig) return [];
@@ -138,142 +145,181 @@ export const ExportScreen: React.FC<{
     handleDownload();
   };
 
-  return (
-    <div className="flex flex-col flex-1 px-4 py-3 pb-6 gap-3 animate-page-enter">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          onClick={() => {
-            setPickerYear(parseMonthKey(month).year);
-            setMonthPickerOpen(true);
-          }}
-          className="text-left flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[16px] bg-[var(--md-surface)] border border-[var(--md-outline-variant)] hover:bg-[var(--md-surface-container)] transition-colors"
-        >
-          <div className="min-w-0">
-            <div className="text-[11px] font-medium text-[var(--md-on-surface-variant)]">Month</div>
-            <div className="text-xs font-semibold text-[var(--md-on-surface)] truncate">
-              {monthLabel(month, true)}
-            </div>
-          </div>
-          <ChevronDown className="w-4 h-4 text-[var(--md-on-surface-variant)] shrink-0" />
-        </button>
+  const exportDisabled = !posterUrl || selectedMeetings.length === 0 || Boolean(loadError);
 
-        <button
-          type="button"
-          onClick={() => setWeekPickerOpen(true)}
-          className="text-left flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[16px] bg-[var(--md-surface)] border border-[var(--md-outline-variant)] hover:bg-[var(--md-surface-container)] transition-colors"
-        >
-          <div className="min-w-0">
-            <div className="text-[11px] font-medium text-[var(--md-on-surface-variant)]">
-              Week {chosenWeekIndex + 1}
-            </div>
-            <div className="text-xs font-semibold text-[var(--md-on-surface)] truncate tabular-nums">
-              {formatDateRangeShort(chosenWeek[0], chosenWeek[1], false)}
-            </div>
-          </div>
-          <ChevronDown className="w-4 h-4 text-[var(--md-on-surface-variant)] shrink-0" />
-        </button>
+  return (
+    <div className="flex flex-col flex-1 gap-5 animate-page-enter">
+      <div className="hidden lg:block">
+        <PageIntro
+          title="Export Studio"
+          description="Preview and download a print-ready weekly assignment poster."
+        />
       </div>
 
-      {loadError ? (
-        <StatePanel icon="error" title="Schedule preview unavailable" description={loadError} isError />
-      ) : (
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-sm font-semibold text-[var(--md-on-surface)]">Preview</div>
-              <div className="text-xs text-[var(--md-on-surface-variant)] tabular-nums">
-                Zoom {Math.round(zoom * 100)}%
-              </div>
-            </div>
-            <div className="flex items-center gap-1">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left Control Rail */}
+        <div className="lg:col-span-4 flex flex-col gap-4">
+          <div className="rounded-2xl bg-[var(--md-surface-container-lowest)] dark:bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/55 p-4 flex flex-col gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-1 gap-2.5">
               <button
                 type="button"
-                aria-label="Zoom out"
-                disabled={zoom <= 1}
-                onClick={() => setZoom((z) => Math.max(1, Math.round((z - 0.25) * 100) / 100))}
-                className="p-2 rounded-full hover:bg-[var(--md-surface-container)] disabled:opacity-35"
+                onClick={() => {
+                  setPickerYear(parseMonthKey(month).year);
+                  setMonthPickerOpen(true);
+                }}
+                className="text-left flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[var(--md-surface-container)]/60 border border-[var(--md-outline-variant)]/55 hover:bg-[var(--md-surface-container)] transition-colors"
               >
-                <ZoomOut className="w-4 h-4" />
+                <div className="min-w-0">
+                  <div className="text-[11px] font-medium text-[var(--md-on-surface-variant)]">Month</div>
+                  <div className="text-sm font-semibold text-[var(--md-on-surface)] truncate">
+                    {monthLabel(month, true)}
+                  </div>
+                </div>
+                <ChevronDown className="w-4 h-4 text-[var(--md-on-surface-variant)] shrink-0" strokeWidth={1.75} />
               </button>
-              <button
-                type="button"
-                aria-label="Zoom in"
-                disabled={zoom >= 2.5}
-                onClick={() => setZoom((z) => Math.min(2.5, Math.round((z + 0.25) * 100) / 100))}
-                className="p-2 rounded-full hover:bg-[var(--md-surface-container)] disabled:opacity-35"
-              >
-                <ZoomIn className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                disabled={zoom <= 1}
-                onClick={() => setZoom(1)}
-                className="px-3 py-1.5 rounded-full text-xs font-semibold text-[var(--md-primary)] disabled:opacity-35 hover:bg-[var(--md-secondary-container)]/50"
-              >
-                Fit
-              </button>
-            </div>
-          </div>
 
-          <div className="w-full h-[52vh] min-h-[260px] max-h-[540px] rounded-xl bg-[var(--md-surface-container-low)] border border-[var(--md-outline-variant)]/50 overflow-auto flex items-start justify-center p-2">
-            {!posterUrl ? (
-              <div className="h-full flex items-center justify-center">
-                <ProgressIndicator size={40} label="Preparing schedule preview" />
-              </div>
-            ) : (
-              <img
-                src={posterUrl}
-                alt="Schedule poster preview"
-                className="rounded shadow-sm transition-transform origin-top"
-                style={{ width: `${zoom * 100}%`, maxWidth: zoom === 1 ? '100%' : 'none', height: 'auto' }}
-              />
-            )}
+              {/* Mobile week dropdown trigger */}
+              <button
+                type="button"
+                onClick={() => setWeekPickerOpen(true)}
+                className="lg:hidden text-left flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[var(--md-surface-container)]/60 border border-[var(--md-outline-variant)]/55 hover:bg-[var(--md-surface-container)] transition-colors"
+              >
+                <div className="min-w-0">
+                  <div className="text-[11px] font-medium text-[var(--md-on-surface-variant)]">
+                    Week {chosenWeekIndex + 1}
+                  </div>
+                  <div className="text-sm font-semibold text-[var(--md-on-surface)] truncate tabular-nums">
+                    {formatDateRangeShort(chosenWeek[0], chosenWeek[1], false)}
+                  </div>
+                </div>
+                <ChevronDown className="w-4 h-4 text-[var(--md-on-surface-variant)] shrink-0" strokeWidth={1.75} />
+              </button>
+            </div>
+
+            {/* Desktop inline week list */}
+            <div className="hidden lg:flex flex-col gap-1 pt-1">
+              <div className="text-xs font-semibold text-[var(--md-on-surface-variant)] px-1 mb-0.5">Select week</div>
+              {weeks.map(([start, end], index) => {
+                const iso = formatLocalDate(start);
+                const active = iso === selectedWeekIso;
+                return (
+                  <button
+                    key={iso}
+                    type="button"
+                    onClick={() => setSelectedWeekIso(iso)}
+                    className={`w-full text-left flex items-center justify-between gap-2 px-3 py-2 rounded-lg transition-colors ${
+                      active
+                        ? 'bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] font-semibold'
+                        : 'hover:bg-[var(--md-surface-container)] text-[var(--md-on-surface)]'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold">Week {index + 1}</div>
+                      <div className="text-xs opacity-80 tabular-nums truncate">
+                        {formatDateRangeShort(start, end, true)}
+                      </div>
+                    </div>
+                    {active && <Check className="w-4 h-4 text-[var(--md-primary)] shrink-0" strokeWidth={1.75} />}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="pt-2 border-t border-[var(--md-outline-variant)]/45 text-xs text-[var(--md-on-surface-variant)] tabular-nums">
+              {selectedMeetings.length} {selectedMeetings.length === 1 ? 'meeting' : 'meetings'} · {filledSlots} of{' '}
+              {totalSlots} positions filled
+            </div>
+
+            <div className="flex flex-col sm:flex-row lg:flex-col gap-2 pt-1">
+              <Button onClick={handleShare} disabled={exportDisabled} className="flex-1 lg:flex-none">
+                <Share2 className="w-4 h-4" strokeWidth={1.75} />
+                Share schedule
+              </Button>
+              <Button variant="outlined" onClick={handleDownload} disabled={exportDisabled} className="flex-1 lg:flex-none">
+                <Download className="w-4 h-4" strokeWidth={1.75} />
+                Download PNG
+              </Button>
+            </div>
           </div>
         </div>
-      )}
 
-      <div className="flex flex-wrap gap-2 pt-1">
-        <button
-          type="button"
-          onClick={handleShare}
-          disabled={!posterUrl || selectedMeetings.length === 0 || Boolean(loadError)}
-          className="flex-1 min-w-[160px] h-13 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] font-semibold text-sm inline-flex items-center justify-center gap-2 disabled:opacity-40 hover:brightness-95 transition-all"
-        >
-          <Share2 className="w-4 h-4" />
-          Share schedule
-        </button>
-        <button
-          type="button"
-          onClick={handleDownload}
-          disabled={!posterUrl || selectedMeetings.length === 0 || Boolean(loadError)}
-          className="h-13 px-6 rounded-full border border-[var(--md-outline)] text-[var(--md-on-surface)] font-semibold text-sm inline-flex items-center justify-center gap-2 disabled:opacity-40 hover:bg-[var(--md-surface-container)] transition-colors"
-        >
-          <Download className="w-4 h-4" />
-          Download PNG
-        </button>
+        {/* Right Preview Studio Canvas */}
+        <div className="lg:col-span-8">
+          {loadError ? (
+            <StatePanel icon="error" title="Schedule preview unavailable" description={loadError} isError />
+          ) : (
+            <div className="rounded-2xl bg-[var(--md-surface-container-lowest)] dark:bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/55 p-4 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-sm font-semibold text-[var(--md-on-surface)]">Poster preview</div>
+                  <div className="text-xs text-[var(--md-on-surface-variant)] tabular-nums">
+                    1080px PNG · Zoom {Math.round(zoom * 100)}%
+                  </div>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label="Zoom out"
+                    disabled={zoom <= 1}
+                    onClick={() => setZoom((z) => Math.max(1, Math.round((z - 0.25) * 100) / 100))}
+                    className="p-2 rounded-lg hover:bg-[var(--md-surface-container)] disabled:opacity-35"
+                  >
+                    <ZoomOut className="w-4 h-4" strokeWidth={1.75} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Zoom in"
+                    disabled={zoom >= 2.5}
+                    onClick={() => setZoom((z) => Math.min(2.5, Math.round((z + 0.25) * 100) / 100))}
+                    className="p-2 rounded-lg hover:bg-[var(--md-surface-container)] disabled:opacity-35"
+                  >
+                    <ZoomIn className="w-4 h-4" strokeWidth={1.75} />
+                  </button>
+                  <Button variant="ghost" size="sm" disabled={zoom <= 1} onClick={() => setZoom(1)}>
+                    Fit
+                  </Button>
+                </div>
+              </div>
+
+              <div className="w-full h-[54vh] lg:h-[68vh] min-h-[300px] rounded-xl bg-[var(--md-surface-container)]/70 border border-[var(--md-outline-variant)]/40 overflow-auto flex items-start justify-center p-4">
+                {!posterUrl ? (
+                  <div className="h-full flex items-center justify-center">
+                    <ProgressIndicator size={40} label="Preparing schedule preview" />
+                  </div>
+                ) : (
+                  <img
+                    src={posterUrl}
+                    alt="Schedule poster preview"
+                    className="rounded-lg shadow-md transition-transform origin-top"
+                    style={{ width: `${zoom * 100}%`, maxWidth: zoom === 1 ? '100%' : 'none', height: 'auto' }}
+                  />
+                )}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       <ModalDialog open={monthPickerOpen} onClose={() => setMonthPickerOpen(false)} maxWidth={380}>
         <div className="p-5 flex flex-col gap-3">
-          <h3 className="text-xl font-bold text-[var(--md-on-surface)]">Choose month</h3>
+          <h3 className="text-xl font-semibold text-[var(--md-on-surface)]">Choose month</h3>
           <div className="flex items-center justify-between">
             <button
               type="button"
               onClick={() => setPickerYear((y) => y - 1)}
               aria-label="Previous year"
-              className="w-11 h-11 rounded-full inline-flex items-center justify-center hover:bg-[var(--md-surface-container)] text-[var(--md-primary)]"
+              className="w-9 h-9 rounded-lg inline-flex items-center justify-center hover:bg-[var(--md-surface-container)] text-[var(--md-primary)]"
             >
-              <ChevronLeft className="w-5 h-5" />
+              <ChevronLeft className="w-4 h-4" strokeWidth={1.75} />
             </button>
             <span className="text-base font-semibold tabular-nums">{pickerYear}</span>
             <button
               type="button"
               onClick={() => setPickerYear((y) => y + 1)}
               aria-label="Next year"
-              className="w-11 h-11 rounded-full inline-flex items-center justify-center hover:bg-[var(--md-surface-container)] text-[var(--md-primary)]"
+              className="w-9 h-9 rounded-lg inline-flex items-center justify-center hover:bg-[var(--md-surface-container)] text-[var(--md-primary)]"
             >
-              <ChevronRight className="w-5 h-5" />
+              <ChevronRight className="w-4 h-4" strokeWidth={1.75} />
             </button>
           </div>
           <div className="grid grid-cols-3 gap-2">
@@ -291,7 +337,7 @@ export const ExportScreen: React.FC<{
                   className={`h-11 rounded-xl text-xs font-semibold border transition-colors ${
                     active
                       ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)] border-[var(--md-primary)]'
-                      : 'bg-[var(--md-surface-container)] text-[var(--md-on-surface)] border-[var(--md-outline-variant)] hover:brightness-95'
+                      : 'bg-[var(--md-surface-container)] text-[var(--md-on-surface)] border-[var(--md-outline-variant)]/55 hover:brightness-95'
                   }`}
                 >
                   {monthShortName(pickerYear, idx)}
@@ -300,20 +346,16 @@ export const ExportScreen: React.FC<{
             })}
           </div>
           <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => setMonthPickerOpen(false)}
-              className="px-4 py-2 rounded-full text-sm font-medium text-[var(--md-primary)]"
-            >
+            <Button variant="ghost" size="sm" onClick={() => setMonthPickerOpen(false)}>
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       </ModalDialog>
 
       <ModalDialog open={weekPickerOpen} onClose={() => setWeekPickerOpen(false)} maxWidth={400}>
         <div className="p-5 flex flex-col gap-2">
-          <h3 className="text-xl font-bold text-[var(--md-on-surface)]">Choose a week</h3>
+          <h3 className="text-xl font-semibold text-[var(--md-on-surface)]">Choose a week</h3>
           <p className="text-xs text-[var(--md-on-surface-variant)] mb-1">{monthLabel(month)}</p>
           <div className="flex flex-col gap-1.5 max-h-[55vh] overflow-y-auto">
             {weeks.map(([start, end], index) => {
@@ -327,10 +369,10 @@ export const ExportScreen: React.FC<{
                     setSelectedWeekIso(iso);
                     setWeekPickerOpen(false);
                   }}
-                  className={`w-full text-left flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border transition-colors ${
+                  className={`w-full text-left flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg border transition-colors ${
                     active
                       ? 'bg-[var(--md-secondary-container)] border-[var(--md-primary)]/40 text-[var(--md-on-secondary-container)]'
-                      : 'bg-[var(--md-surface-container)] border-[var(--md-outline-variant)] text-[var(--md-on-surface)]'
+                      : 'bg-[var(--md-surface-container)] border-[var(--md-outline-variant)]/55 text-[var(--md-on-surface)]'
                   }`}
                 >
                   <div>
@@ -339,19 +381,15 @@ export const ExportScreen: React.FC<{
                       {formatDateRangeShort(start, end, true)}
                     </div>
                   </div>
-                  {active && <Check className="w-4 h-4 text-[var(--md-primary)] shrink-0" />}
+                  {active && <Check className="w-4 h-4 text-[var(--md-primary)] shrink-0" strokeWidth={1.75} />}
                 </button>
               );
             })}
           </div>
           <div className="flex justify-end pt-1">
-            <button
-              type="button"
-              onClick={() => setWeekPickerOpen(false)}
-              className="px-4 py-2 rounded-full text-sm font-medium text-[var(--md-primary)]"
-            >
+            <Button variant="ghost" size="sm" onClick={() => setWeekPickerOpen(false)}>
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       </ModalDialog>

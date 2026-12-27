@@ -14,9 +14,11 @@ import { encodeAvatarDataUrl } from '../posterRenderer';
 import {
   AppSwitch,
   Avatar,
+  Button,
   FilterButton,
   LoadingStatePanel,
   ModalDialog,
+  PageIntro,
   ProgressIndicator,
   RadioRow,
   RowCard,
@@ -60,18 +62,28 @@ export const PeopleScreen: React.FC<{
 
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'All statuses' | 'Active' | 'Inactive / unavailable'>('All statuses');
+  const [groupFilter, setGroupFilter] = useState<number | 'all'>('all');
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingPerson, setEditingPerson] = useState<Person | null>(null);
+
+  const availableGroups = useMemo(() => {
+    const set = new Set<number>();
+    const cfgCount = workspaceConfig?.groupCount ?? 0;
+    for (let i = 1; i <= cfgCount; i++) set.add(i);
+    for (const p of people) if (p.group >= 1) set.add(p.group);
+    return Array.from(set).sort((a, b) => a - b);
+  }, [workspaceConfig?.groupCount, people]);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return people.filter((p) => {
       if (q && !p.name.toLowerCase().includes(q)) return false;
-      if (filter === 'Active') return p.status === 'active';
-      if (filter === 'Inactive / unavailable') return p.status !== 'active';
+      if (filter === 'Active' && p.status !== 'active') return false;
+      if (filter === 'Inactive / unavailable' && p.status === 'active') return false;
+      if (groupFilter !== 'all' && p.group !== groupFilter) return false;
       return true;
     });
-  }, [people, query, filter]);
+  }, [people, query, filter, groupFilter]);
 
   useEffect(() => {
     if (editorOpen && editingPerson) {
@@ -86,9 +98,32 @@ export const PeopleScreen: React.FC<{
       .sort((a, b) => b.date.localeCompare(a.date));
   }, [historyReviews, editingPerson]);
 
+  const hasFilters = Boolean(query.trim()) || filter !== 'All statuses' || groupFilter !== 'all';
+
   return (
-    <div className="px-4 py-3 pb-8 flex flex-col gap-3 animate-page-enter">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex flex-col gap-4 animate-page-enter">
+      <div className="hidden lg:block">
+        <PageIntro
+          title="People Directory"
+          description={`${people.length} personnel · ${workspaceGroupSummary(workspaceConfig?.groupCount)}`}
+          action={
+            admin ? (
+              <Button
+                onClick={() => {
+                  setEditingPerson(null);
+                  setEditorOpen(true);
+                }}
+              >
+                <UserPlus className="w-4 h-4" strokeWidth={1.75} />
+                Add person
+              </Button>
+            ) : undefined
+          }
+        />
+      </div>
+
+      {/* Mobile summary & Add button */}
+      <div className="flex lg:hidden flex-wrap items-center justify-between gap-2">
         <div>
           <div className="text-base font-semibold text-[var(--md-on-surface)] tabular-nums">
             {people.length} personnel
@@ -98,37 +133,61 @@ export const PeopleScreen: React.FC<{
           </div>
         </div>
         {admin && (
-          <button
-            type="button"
+          <Button
+            size="sm"
             onClick={() => {
               setEditingPerson(null);
               setEditorOpen(true);
             }}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] hover:brightness-95 transition-all whitespace-nowrap shrink-0"
           >
-            <UserPlus className="w-4 h-4" />
+            <UserPlus className="w-4 h-4" strokeWidth={1.75} />
             Add person
-          </button>
+          </Button>
         )}
       </div>
 
-      <div className="relative">
-        <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--md-on-surface-variant)]" />
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search people"
-          className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-transparent border border-[var(--md-outline)] text-sm text-[var(--md-on-surface)] focus:outline-none focus:border-[var(--md-primary)]"
-        />
-      </div>
+      {/* Search & Filters */}
+      <div className="rounded-2xl bg-[var(--md-surface-container-lowest)] dark:bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/55 p-3.5 flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--md-on-surface-variant)]" strokeWidth={1.75} />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search people by name"
+              className="w-full pl-10 pr-4 py-2 rounded-xl bg-transparent border border-[var(--md-outline-variant)] text-sm text-[var(--md-on-surface)] focus:outline-none focus:border-[var(--md-primary)]"
+            />
+          </div>
+          {availableGroups.length > 0 && (
+            <select
+              value={groupFilter === 'all' ? 'all' : String(groupFilter)}
+              onChange={(e) => setGroupFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+              aria-label="Filter by group"
+              className="px-3.5 py-2 rounded-xl border border-[var(--md-outline-variant)] bg-[var(--md-surface-container-lowest)] dark:bg-[var(--md-surface-container-high)] text-sm text-[var(--md-on-surface)] focus:outline-none focus:border-[var(--md-primary)] sm:w-40"
+            >
+              <option value="all">All groups</option>
+              {availableGroups.map((g) => (
+                <option key={g} value={String(g)}>
+                  Group {g}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
 
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-        {(['All statuses', 'Active', 'Inactive / unavailable'] as const).map((label) => (
-          <FilterButton key={label} selected={filter === label} onClick={() => setFilter(label)}>
-            {label}
-          </FilterButton>
-        ))}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+            {(['All statuses', 'Active', 'Inactive / unavailable'] as const).map((label) => (
+              <FilterButton key={label} selected={filter === label} onClick={() => setFilter(label)}>
+                {label}
+              </FilterButton>
+            ))}
+          </div>
+          <span className="hidden sm:inline text-xs text-[var(--md-on-surface-variant)] tabular-nums whitespace-nowrap shrink-0">
+            {shown.length} shown
+          </span>
+        </div>
       </div>
 
       {!currentData && loading ? (
@@ -149,16 +208,22 @@ export const PeopleScreen: React.FC<{
           description={
             people.length === 0
               ? 'Add congregation members to make them available for scheduling.'
-              : 'Try another name or status filter.'
+              : 'Try another name, group, or status filter.'
           }
-          actionLabel={query.trim() || filter !== 'All statuses' ? 'Clear filters' : null}
+          actionLabel={hasFilters ? 'Clear filters' : admin && people.length === 0 ? 'Add person' : null}
           onAction={() => {
-            setQuery('');
-            setFilter('All statuses');
+            if (hasFilters) {
+              setQuery('');
+              setFilter('All statuses');
+              setGroupFilter('all');
+            } else {
+              setEditingPerson(null);
+              setEditorOpen(true);
+            }
           }}
         />
       ) : (
-        <div className="flex flex-col gap-1.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           {shown.map((person) => {
             const status = person.status.charAt(0).toUpperCase() + person.status.slice(1);
             const parts = [
@@ -307,16 +372,16 @@ const PersonEditorModal: React.FC<{
     <>
       <ModalDialog open={open} onClose={() => !saving && onClose()} maxWidth={480}>
         <div className="flex flex-col max-h-[86vh]">
-          <div className="px-6 py-4 border-b border-[var(--md-outline-variant)]">
+          <div className="px-6 py-4 border-b border-[var(--md-outline-variant)]/55">
             <h2 className="text-xl font-semibold text-[var(--md-on-surface)]">
               {isNew ? 'Add person' : 'Personnel profile'}
             </h2>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-6 py-4 flex flex-col gap-4">
+          <div className="flex-1 overflow-y-auto px-6 py-4 flex flex-col gap-5">
             {!isNew && (
               <>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3.5">
                   <Avatar name={name || person.name} size={56} photo={photo} />
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-semibold text-[var(--md-on-surface)]">Profile photo</div>
@@ -327,7 +392,7 @@ const PersonEditorModal: React.FC<{
                         onClick={() => fileRef.current?.click()}
                         className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--md-primary)] hover:underline"
                       >
-                        <Camera className="w-3.5 h-3.5" />
+                        <Camera className="w-3.5 h-3.5" strokeWidth={1.75} />
                         {photo ? 'Change photo' : 'Add photo'}
                       </button>
                       {photo && (
@@ -344,7 +409,7 @@ const PersonEditorModal: React.FC<{
                           }}
                           className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--md-error)] hover:underline"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                           Remove
                         </button>
                       )}
@@ -354,32 +419,33 @@ const PersonEditorModal: React.FC<{
                   <input ref={fileRef} type="file" accept="image/*" onChange={handlePhotoFile} className="hidden" />
                 </div>
 
-                <div className="rounded-[20px] border border-[var(--md-outline-variant)] overflow-hidden">
-                  <div className="flex items-center justify-between px-4 py-3">
+                <div className="pt-3 border-t border-[var(--md-outline-variant)]/50">
+                  <div className="flex items-center justify-between mb-1.5">
                     <div>
-                      <div className="text-sm font-medium text-[var(--md-on-surface)]">Task history</div>
+                      <div className="text-sm font-semibold text-[var(--md-on-surface)]">Task history</div>
                       <div className="text-xs text-[var(--md-on-surface-variant)]">
-                        {completedTasks.length === 0 ? 'No reviewed tasks yet' : 'All reviewed assignments'}
+                        {completedTasks.length === 0 ? 'No reviewed tasks yet' : 'Reviewed assignments'}
                       </div>
                     </div>
-                    <span className="text-base font-semibold text-[var(--md-on-surface)] tabular-nums">
+                    <span className="text-sm font-semibold text-[var(--md-on-surface)] tabular-nums">
                       {completedTasks.length}
                     </span>
                   </div>
-                  {completedTasks.slice(0, 4).map((task, idx) => (
-                    <div
-                      key={`${task.date}|${task.slotKey}|${idx}`}
-                      className="border-t border-[var(--md-outline-variant)]/70 px-4 py-2.5"
-                    >
-                      <div className="text-sm text-[var(--md-on-surface)]">{taskSlotLabel(task.slotKey)}</div>
-                      <div className="text-xs text-[var(--md-on-surface-variant)]">
-                        {displayStatusFor(task, person.id)} · {friendlyDate(task.date)}
-                      </div>
-                    </div>
-                  ))}
-                  {completedTasks.length > 4 && (
-                    <div className="border-t border-[var(--md-outline-variant)]/70 px-4 py-2 text-xs font-medium text-[var(--md-on-surface-variant)]">
-                      +{completedTasks.length - 4} more history items
+                  {completedTasks.length > 0 && (
+                    <div className="divide-y divide-[var(--md-outline-variant)]/45">
+                      {completedTasks.slice(0, 4).map((task, idx) => (
+                        <div key={`${task.date}|${task.slotKey}|${idx}`} className="py-2">
+                          <div className="text-sm text-[var(--md-on-surface)]">{taskSlotLabel(task.slotKey)}</div>
+                          <div className="text-xs text-[var(--md-on-surface-variant)]">
+                            {displayStatusFor(task, person.id)} · {friendlyDate(task.date)}
+                          </div>
+                        </div>
+                      ))}
+                      {completedTasks.length > 4 && (
+                        <div className="pt-2 text-xs font-medium text-[var(--md-on-surface-variant)]">
+                          +{completedTasks.length - 4} more history items
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -387,7 +453,7 @@ const PersonEditorModal: React.FC<{
             )}
 
             <div>
-              <label htmlFor="person-name" className="block text-xs font-medium text-[var(--md-on-surface-variant)] mb-1">
+              <label htmlFor="person-name" className="block text-xs font-medium text-[var(--md-on-surface-variant)] mb-1.5">
                 Full name
               </label>
               <input
@@ -406,7 +472,7 @@ const PersonEditorModal: React.FC<{
               type="button"
               disabled={groupCount === 0}
               onClick={() => setGroupPickerOpen(true)}
-              className="w-full text-left flex items-center justify-between gap-3 px-4 py-3 rounded-[20px] bg-[var(--md-surface-container)] hover:brightness-95 transition-all disabled:opacity-60"
+              className="w-full text-left flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[var(--md-surface-container)] hover:brightness-95 transition-all disabled:opacity-60"
             >
               <div>
                 <div className="text-sm font-medium text-[var(--md-on-surface)]">
@@ -418,7 +484,7 @@ const PersonEditorModal: React.FC<{
                     : groupAvailability(group, noThursday, localConfig)}
                 </div>
               </div>
-              {groupCount > 0 && <ChevronRight className="w-4 h-4 text-[var(--md-on-surface-variant)]" />}
+              {groupCount > 0 && <ChevronRight className="w-4 h-4 text-[var(--md-on-surface-variant)]" strokeWidth={1.75} />}
             </button>
 
             <div className="flex flex-col gap-1">
@@ -450,7 +516,7 @@ const PersonEditorModal: React.FC<{
                   return (
                     <label
                       key={dept.id}
-                      className="flex items-center gap-3 py-2 px-2 rounded-xl hover:bg-[var(--md-surface-container)] cursor-pointer"
+                      className="flex items-center gap-3 py-2 px-2.5 rounded-xl hover:bg-[var(--md-surface-container)] cursor-pointer"
                     >
                       <input
                         type="checkbox"
@@ -472,7 +538,7 @@ const PersonEditorModal: React.FC<{
                   ].map(([label, checked, setter]) => (
                     <label
                       key={label as string}
-                      className="flex items-center gap-3 py-2 px-2 rounded-xl hover:bg-[var(--md-surface-container)] cursor-pointer"
+                      className="flex items-center gap-3 py-2 px-2.5 rounded-xl hover:bg-[var(--md-surface-container)] cursor-pointer"
                     >
                       <input
                         type="checkbox"
@@ -504,7 +570,7 @@ const PersonEditorModal: React.FC<{
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-[20px] bg-[var(--md-surface-container)]">
+            <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[var(--md-surface-container)]">
               <div>
                 <div className="text-sm font-medium text-[var(--md-on-surface)]">
                   Exempt from Thursday assignments
@@ -518,7 +584,7 @@ const PersonEditorModal: React.FC<{
 
             {!isNew && (
               <>
-                <hr className="border-[var(--md-outline-variant)]" />
+                <hr className="border-[var(--md-outline-variant)]/55" />
                 <div>
                   <button
                     type="button"
@@ -533,31 +599,21 @@ const PersonEditorModal: React.FC<{
             )}
           </div>
 
-          <div className="px-4 py-3 border-t border-[var(--md-outline-variant)] flex items-center justify-end gap-2">
-            <button
-              type="button"
-              disabled={saving}
-              onClick={onClose}
-              className="px-4 py-2 rounded-full text-sm font-medium text-[var(--md-primary)] hover:bg-[var(--md-secondary-container)]/50"
-            >
+          <div className="px-5 py-3 border-t border-[var(--md-outline-variant)]/55 flex items-center justify-end gap-2">
+            <Button variant="ghost" size="sm" disabled={saving} onClick={onClose}>
               Cancel
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleSave}
-              className="px-5 py-2 rounded-full text-sm font-semibold bg-[var(--md-primary)] text-[var(--md-on-primary)] hover:brightness-95 disabled:opacity-45 inline-flex items-center gap-2"
-            >
+            </Button>
+            <Button size="sm" disabled={saving} onClick={handleSave}>
               {saving && <ProgressIndicator size={16} />}
               {isNew ? 'Add person' : 'Save changes'}
-            </button>
+            </Button>
           </div>
         </div>
       </ModalDialog>
 
       <ModalDialog open={groupPickerOpen} onClose={() => setGroupPickerOpen(false)} maxWidth={380}>
         <div className="flex flex-col max-h-[75vh]">
-          <div className="px-6 py-4 border-b border-[var(--md-outline-variant)]">
+          <div className="px-6 py-4 border-b border-[var(--md-outline-variant)]/55">
             <h3 className="text-lg font-semibold text-[var(--md-on-surface)]">Choose a group</h3>
           </div>
           <div className="flex-1 overflow-y-auto py-1">
@@ -573,14 +629,10 @@ const PersonEditorModal: React.FC<{
               />
             ))}
           </div>
-          <div className="px-4 py-2 border-t border-[var(--md-outline-variant)] flex justify-end">
-            <button
-              type="button"
-              onClick={() => setGroupPickerOpen(false)}
-              className="px-4 py-2 rounded-full text-sm font-medium text-[var(--md-primary)]"
-            >
+          <div className="px-4 py-2 border-t border-[var(--md-outline-variant)]/55 flex justify-end">
+            <Button variant="ghost" size="sm" onClick={() => setGroupPickerOpen(false)}>
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       </ModalDialog>
@@ -592,15 +644,12 @@ const PersonEditorModal: React.FC<{
             This removes the person from the directory. Existing assignments for this person will become unassigned.
           </p>
           <div className="flex justify-end gap-2 mt-2">
-            <button
-              type="button"
-              onClick={() => setConfirmDelete(false)}
-              className="px-4 py-2 rounded-full text-sm font-medium text-[var(--md-primary)]"
-            >
+            <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>
               Cancel
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
               disabled={saving}
               onClick={async () => {
                 if (!person) return;
@@ -616,10 +665,9 @@ const PersonEditorModal: React.FC<{
                   setSaving(false);
                 }
               }}
-              className="px-4 py-2 rounded-full text-sm font-semibold text-[var(--md-error)] hover:bg-[var(--md-error-container)]/50"
             >
               Delete
-            </button>
+            </Button>
           </div>
         </div>
       </ModalDialog>
